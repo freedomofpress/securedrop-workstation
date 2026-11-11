@@ -150,6 +150,8 @@ install -m 644 securedrop_salt/apt-test_freedom_press.sources.j2 %{buildroot}/sr
 install -m 755 -d %{buildroot}/etc/qubes/policy.d/
 install -m 644 files/31-securedrop-admin.policy %{buildroot}/etc/qubes/policy.d/
 install -m 644 files/32-securedrop-admin.policy %{buildroot}/etc/qubes/policy.d/
+install -m 755 files/sd-admin-usb-attach.py %{buildroot}%{_bindir}/sd-admin-usb-attach
+install -m 644 files/sd-admin-usb-attach.service %{buildroot}%{_unitdir}/
 
 # Admin application launchers, shown in the dom0 application menu
 install -m 644 files/admin-applications/*.desktop %{buildroot}%{_datadir}/applications/
@@ -197,6 +199,8 @@ install -m 644 files/admin-applications/*.desktop %{buildroot}%{_datadir}/applic
 %ghost %attr(0644, root, root) /srv/salt/admin_salt/config.json
 %attr(664, root, root) /etc/qubes/policy.d/31-securedrop-admin.policy
 %attr(664, root, root) /etc/qubes/policy.d/32-securedrop-admin.policy
+%attr(755, root, root) %{_bindir}/sd-admin-usb-attach
+%{_unitdir}/sd-admin-usb-attach.service
 %dir /usr/share/securedrop/products
 /usr/share/securedrop/products/admin-workstation.json
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminKeePassXC.desktop
@@ -261,6 +265,7 @@ touch /tmp/sdw-migrations/debian-13-bump
 
 %post -n securedrop-admin-dom0-config
 qubesctl top.enable admin_salt.sd-admin > /dev/null ||:
+systemctl enable --now sd-admin-usb-attach.service ||:
 
 %post -n securedrop-dom0-manager
 # Enable notification timer
@@ -276,6 +281,7 @@ fi
 # If we're uninstalling (vs upgrading)
 if [ $1 -eq 0 ]; then
     qubesctl top.disable admin_salt.sd-admin ||:
+    %systemd_preun sd-admin-usb-attach.service
 fi
 
 %changelog

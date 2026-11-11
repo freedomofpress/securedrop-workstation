@@ -8,6 +8,7 @@ base:
     - admin_salt.sd-admin-template
     - admin_salt.sd-admin
     - admin_salt.sd-admin-vault
+    - admin_salt.sd-admin-dvm
 
   sd-admin-debian-13:
     - admin_salt.sd-admin-packages

@@ -1,0 +1,11 @@
+[Unit]
+Description=Attach new USB devices to sd-admin disposables
+After=qubesd.service
+Requires=qubesd.service
+
+[Service]
+ExecStart=/usr/bin/sd-admin-usb-attach
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

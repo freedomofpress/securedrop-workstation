@@ -16,6 +16,8 @@ install-securedrop-packages:
     - pkgs:
       - securedrop-admin-qubes
       - securedrop-workstation-grsec
+      # qvm-ls/qvm-run for managing the USB disposables from sd-admin
+      - qubes-core-admin-client
     - require:
       - pkg: upgrade-all-packages
       - pkg: install-securedrop-keyring-package

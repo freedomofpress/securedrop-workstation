@@ -8,3 +8,18 @@
 # sd-admin: copy/paste to and from sd-admin-vault
 qubes.ClipboardPaste    *           sd-admin sd-admin-vault allow
 qubes.ClipboardPaste    *           sd-admin-vault sd-admin allow
+
+# sd-admin: list and run commands in the disposables that sd-admin-usb-attach
+# (dom0) creates for each new USB device. They're tagged "sd-admin-usb".
+admin.vm.List                       *   sd-admin        @adminvm            allow target=dom0
+admin.vm.List                       *   sd-admin        @tag:sd-admin-usb   allow target=dom0
+admin.vm.CurrentState               *   sd-admin        @tag:sd-admin-usb   allow target=dom0
+admin.vm.property.Get               *   sd-admin        @tag:sd-admin-usb   allow target=dom0
+admin.vm.property.GetAll            *   sd-admin        @tag:sd-admin-usb   allow target=dom0
+admin.vm.feature.CheckWithTemplate  *   sd-admin        @tag:sd-admin-usb   allow target=dom0
+qubes.VMShell                       *   sd-admin        @tag:sd-admin-usb   allow
+qubes.VMExec                        *   sd-admin        @tag:sd-admin-usb   allow
+qubes.WaitForSession                *   sd-admin        @tag:sd-admin-usb   allow
+
+# USB disposables: connect to the attached device in sys-usb
+qubes.USB                           *   @tag:sd-admin-usb   sys-usb         allow
