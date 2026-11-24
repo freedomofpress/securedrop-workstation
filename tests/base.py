@@ -26,7 +26,7 @@ JOURNALIST_TAG = "sd-journalist"
 ADMIN_TAG = "sd-admin"
 
 # Expectations regarding VMs' existence and versions
-SD_VMS = [
+JOURNALIST_APP_VMS = [
     "sd-gpg",
     "sd-log",
     "sd-proxy",
@@ -36,22 +36,22 @@ SD_VMS = [
     "sd-printers",
     "sd-journalist-vault",
 ]
-SD_DVM_TEMPLATES = ["sd-devices-dvm", "sd-proxy-dvm"]
-SD_TEMPLATES = [SD_TEMPLATE_BASE, SD_VIEWER_TEMPLATE, SD_INBOX_TEMPLATE]
-SD_JOURNALIST_VMS = SD_VMS + SD_DVM_TEMPLATES + SD_TEMPLATES
+JOURNALIST_DVM_TEMPLATES = ["sd-devices-dvm", "sd-proxy-dvm"]
+JOURNALIST_TEMPLATES = [SD_TEMPLATE_BASE, SD_VIEWER_TEMPLATE, SD_INBOX_TEMPLATE]
+JOURNALIST_VMS = JOURNALIST_APP_VMS + JOURNALIST_DVM_TEMPLATES + JOURNALIST_TEMPLATES
 SD_UNTAGGED_DEPRECATED_VMS = ["sd-retain-logvm"]
+
+# Admin Workstation: Expetected VMs and versions
+ADMIN_APP_VMS = ["sd-admin", "sd-admin-usb", "sd-admin-vault"]
+ADMIN_DVM_TEMPLATES = ["sd-admin-usb-dvm"]
+ADMIN_TEMPLATES = [SD_ADMIN_TEMPLATE]
+ADMIN_VMS = ADMIN_APP_VMS + ADMIN_DVM_TEMPLATES + ADMIN_TEMPLATES
 
 CURRENT_FEDORA_VERSION = "44"
 CURRENT_FEDORA_TEMPLATE = "fedora-" + CURRENT_FEDORA_VERSION + "-xfce"
 CURRENT_FEDORA_DVM = "fedora-" + CURRENT_FEDORA_VERSION + "-dvm"
 CURRENT_SD_FEDORA_DVM = f"sd-{CURRENT_FEDORA_DVM}"
 CURRENT_WHONIX_VERSION = "17"
-
-# Admin Workstation: Expetected VMs and versions
-SD_ADMIN_VMS = ["sd-admin", "sd-admin-vault"]
-SD_ADMIN_DVM_TEMPLATES: list[str] = []
-SD_ADMIN_TEMPLATES = [f"sd-admin-debian-{DEBIAN_VERSION}"]
-SD_ADMIN_VMS = SD_ADMIN_VMS + SD_ADMIN_DVM_TEMPLATES + SD_ADMIN_TEMPLATES
 
 
 # Lifted from sdw_util/Util.py

@@ -16,9 +16,9 @@ from qubesadmin.tests.mock_app import MockQube, QubesTestWrapper
 from securedrop_manage import main as manage
 from securedrop_manage import tails_import, usb
 from tests.base import (
+    ADMIN_VMS,
     CURRENT_SD_FEDORA_DVM,
-    SD_ADMIN_VMS,
-    SD_JOURNALIST_VMS,
+    JOURNALIST_VMS,
     SD_TEMPLATE_BASE,
 )
 from tests.markers import needs_dom0, needs_journalist
@@ -777,7 +777,7 @@ class TestApply:
                 [
                     [..., "state.sls", "securedrop_shared.sd-sys-vms", ...],
                     [..., "state.top", "admin_salt/sd-admin.top", ...],
-                    [..., "--targets", ",".join(sorted(SD_ADMIN_VMS)), "state.highstate"],
+                    [..., "--targets", ",".join(sorted(ADMIN_VMS)), "state.highstate"],
                 ],
             ),
             (
@@ -791,7 +791,7 @@ class TestApply:
                     [
                         ...,
                         "--targets",
-                        ",".join(sorted(SD_JOURNALIST_VMS + SD_ADMIN_VMS)),
+                        ",".join(sorted(JOURNALIST_VMS + ADMIN_VMS)),
                         "state.highstate",
                     ],
                     [..., "--targets", CURRENT_SD_FEDORA_DVM, "state.highstate"],
@@ -808,7 +808,7 @@ class TestApply:
                     [
                         ...,
                         "--targets",
-                        ",".join(sorted(SD_JOURNALIST_VMS)),
+                        ",".join(sorted(JOURNALIST_VMS)),
                         "state.highstate",
                     ],
                     [..., "--targets", CURRENT_SD_FEDORA_DVM, "state.highstate"],
