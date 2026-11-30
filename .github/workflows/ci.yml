@@ -59,7 +59,7 @@ jobs:
         run: |
           make test-deps
           make reprotest
-  launcher-tests:
+  local-tests:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

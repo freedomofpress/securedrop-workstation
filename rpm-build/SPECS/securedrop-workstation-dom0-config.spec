@@ -1,5 +1,5 @@
 Name:		securedrop-workstation-dom0-config
-Version:	1.9.1
+Version:	1.9.2rc1
 Release:	1%{?dist}
 Summary:	SecureDrop Workstation
 
@@ -242,6 +242,9 @@ touch /tmp/sdw-migrations/debian-13-bump
 qubesctl top.disable securedrop_salt.sd-workstation
 
 %changelog
+* Mon Nov 30 2026 SecureDrop Team <securedrop@freedom.press> - 1.9.2rc1
+- See changelog.md
+
 * Tue Nov 17 2026 SecureDrop Team <securedrop@freedom.press> - 1.9.1
 - See changelog.md
 
