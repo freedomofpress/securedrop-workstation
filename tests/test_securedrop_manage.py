@@ -63,7 +63,7 @@ def suppress_policies() -> Generator:
 
     with open(policy_path, "w") as policy_f:
         policy_f.write(
-            "securedrop.Log           *  @tag:sd-workstation   sd-log    deny        notify=no\n"
+            "securedrop.Log           *  @tag:sd-journalist    sd-log    deny        notify=no\n"
             "securedrop.GetSecretKeys *  sd-gpg                dom0      deny        notify=no\n"
             "securedrop.Proxy         *  sd-app                sd-proxy  deny        notify=no\n"
         )
