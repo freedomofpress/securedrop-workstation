@@ -50,17 +50,16 @@ def tmpdir():
         os.chdir(cwd)
 
 
-SD_TAG = "sd-workstation"
 MOCK_FEDORA_TEMPLATE = "fedora-XX-xfce"
 
-# SecureDrop-managed TemplateVMs, all tagged `sd-workstation`.
+# SecureDrop-managed TemplateVMs
 MOCK_SDW_BASE_TEMPLATE = "sd-base-debian-XX"
 MOCK_SDW_TEMPLATES = [
     "sd-inbox-debian-XX",
     "sd-viewer-debian-XX",
 ]
 
-# SecureDrop-managed AppVMs (tagged) mapped to their template.
+# SecureDrop-managed AppVMs mapped to their template.
 MOCK_SDW_APPVMS = {
     "sd-app": "sd-inbox-debian-XX",
     "sd-log": "sd-inbox-debian-XX",
@@ -71,7 +70,7 @@ MOCK_SDW_APPVMS = {
     "sd-printers": "sd-viewer-debian-XX",
 }
 
-# The admin-only TemplateVM and AppVM (also tagged `sd-workstation`).
+# The admin-only TemplateVM and AppVM
 MOCK_SDW_ADMIN_TEMPLATE = "sd-admin-debian-XX"
 MOCK_SDW_ADMIN_APPVMS = {
     "sd-admin": MOCK_SDW_ADMIN_TEMPLATE,
@@ -88,11 +87,8 @@ def _make_mocked_qubes_app(mocker, journalist: bool, admin: bool):
     from qubesadmin.tests.mock_app import MockQube, QubesTestWrapper
 
     # The mock only registers `admin.vm.tag.Get` calls for tags it knows about,
-    # so register our tags to allow `"sd-workstation" in vm.tags` checks against
-    # untagged VMs (e.g. the Fedora template).
-    for tag in (SD_TAG, SD_UPDATER_TAG):
-        if tag not in mock_app.POSSIBLE_TAGS:
-            mock_app.POSSIBLE_TAGS.append(tag)
+    # so register our tags to allow them to be detected in `vm.tags`.
+    mock_app.POSSIBLE_TAGS.append(SD_UPDATER_TAG)
 
     class MockQubesWorkstation(QubesTestWrapper):
         def __init__(self):
@@ -106,7 +102,7 @@ def _make_mocked_qubes_app(mocker, journalist: bool, admin: bool):
                     qapp=self,
                     klass="TemplateVM",
                     netvm="",
-                    tags=[SD_TAG],
+                    tags=[],  # Empty because absence SD_UPDATER_TAG is our only concern here
                 )
                 templates.extend(MOCK_SDW_TEMPLATES)
                 appvms.update(MOCK_SDW_APPVMS)
@@ -114,14 +110,14 @@ def _make_mocked_qubes_app(mocker, journalist: bool, admin: bool):
                 templates.append(MOCK_SDW_ADMIN_TEMPLATE)
                 appvms.update(MOCK_SDW_ADMIN_APPVMS)
 
-            # 1. Create the SecureDrop templates (tagged `sd-workstation`)
+            # 1. Create the SecureDrop templates
             for template_name in templates:
                 self._qubes[template_name] = MockQube(
                     name=template_name,
                     qapp=self,
                     klass="TemplateVM",
                     netvm="",
-                    tags=[SD_TAG, SD_UPDATER_TAG],
+                    tags=[SD_UPDATER_TAG],
                 )
 
             # 2. Create the Fedora template backing the sys-* VMs (NOT tagged)
@@ -132,13 +128,13 @@ def _make_mocked_qubes_app(mocker, journalist: bool, admin: bool):
                 netvm="",
             )
 
-            # 3. Create the SecureDrop app qubes (tagged `sd-workstation`)
+            # 3. Create the SecureDrop app qubes
             for qube_name, template_name in appvms.items():
                 MockQube(
                     qube_name,
                     self,
                     template=template_name,
-                    tags=[SD_TAG],
+                    tags=[],  # Empty because absence SD_UPDATER_TAG is our only concern here
                 )
 
             # 4. Create the sys-* VMs (NOT tagged) based on the Fedora template

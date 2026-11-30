@@ -10,7 +10,7 @@ import pytest
 
 from securedrop_manage.products import get_installed_product
 from securedrop_manage.usb import usb_autoattach_paused
-from tests.base import SD_TAG, QubeWrapper
+from tests.base import ADMIN_TAG, SD_TAG, QubeWrapper
 from tests.base import (
     Test_SD_VM_Common as Test_SD_Admin_USB_Common,  # noqa: F401 [HACK: import so base tests run]
 )
@@ -54,6 +54,7 @@ def test_sd_admin_usb_config(qube: QubeWrapper) -> None:
     vm_type = vm.klass
     assert vm_type == "DispVM"
     assert SD_TAG in vm.tags
+    assert ADMIN_TAG in vm.tags
 
 
 def test_sd_admin_usb_dvm_config() -> None:
@@ -64,6 +65,7 @@ def test_sd_admin_usb_dvm_config() -> None:
     nvm = dvm_qube.netvm
     assert nvm is None
     assert SD_TAG in dvm_qube.tags
+    assert ADMIN_TAG in dvm_qube.tags
     assert dvm_qube.template_for_dispvms
 
 

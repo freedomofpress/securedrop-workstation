@@ -3,7 +3,7 @@
 # This file is provisioned by securedrop-admin-dom0-config.
 # Do not modify this file!
 #
-# See 31-securedrop-workstation.policy for details about numbering.
+# See 31-securedrop-journalist.policy for details about numbering.
 
 # sd-admin: copy/paste to and from sd-admin-vault
 qubes.ClipboardPaste    *           sd-admin sd-admin-vault allow

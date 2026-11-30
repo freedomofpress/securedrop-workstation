@@ -63,7 +63,7 @@ def suppress_policies() -> Generator:
 
     with open(policy_path, "w") as policy_f:
         policy_f.write(
-            "securedrop.Log           *  @tag:sd-workstation   sd-log    deny        notify=no\n"
+            "securedrop.Log           *  @tag:sd-journalist    sd-log    deny        notify=no\n"
             "securedrop.GetSecretKeys *  sd-gpg                dom0      deny        notify=no\n"
             "securedrop.Proxy         *  sd-app                sd-proxy  deny        notify=no\n"
         )
@@ -304,7 +304,6 @@ class TestTemplateUpgradesAvailable:
         # Make templates return report a specific 'os-version' without
         # actually messing with the system
         for qube in mock_qubes_app.domains:
-            # Just tell is tagged as 'sd-workstation'
             if qube.klass == "TemplateVM" and mock_product.tag in qube.tags:
                 mock_qubes_app.expected_calls[
                     (qube.name, "admin.vm.feature.Get", "os-version", None)

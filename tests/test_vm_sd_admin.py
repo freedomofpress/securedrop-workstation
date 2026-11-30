@@ -5,7 +5,7 @@ Integration tests for the "sd-admin" VM.
 import pytest
 from qubesadmin.app import VMCollection
 
-from tests.base import SD_ADMIN_TEMPLATE, SD_TAG, QubeWrapper
+from tests.base import ADMIN_TAG, SD_ADMIN_TEMPLATE, SD_TAG, QubeWrapper
 from tests.base import (
     Test_SD_VM_Common as Test_SD_Admin_Common,  # noqa: F401 [HACK: import so base tests run]
 )
@@ -36,6 +36,7 @@ def test_sd_admin_config(all_vms: VMCollection) -> None:
     assert not vm.template_for_dispvms
     assert vm.features["service.paxctld"] == "1"
     assert SD_TAG in vm.tags
+    assert ADMIN_TAG in vm.tags
     assert "sd-admin" in vm.tags
 
 
@@ -48,6 +49,7 @@ def test_sd_admin_template_config(all_vms: VMCollection) -> None:
     assert vm.klass == "TemplateVM"
     assert vm.default_dispvm is None
     assert SD_TAG in vm.tags
+    assert ADMIN_TAG in vm.tags
     assert "sd-admin" in vm.tags
     assert "sd-updater" in vm.tags
 

@@ -35,9 +35,9 @@ def policy_exists(source: str, target: str, service: str) -> bool:
 @needs_journalist
 def test_policy_files_exist() -> None:
     """verify the policies are installed"""
-    assert os.path.exists("/etc/qubes/policy.d/31-securedrop-workstation.policy")
-    assert os.path.exists("/etc/qubes/policy.d/32-securedrop-workstation.policy")
-    assert os.path.exists("/etc/qubes/policy.d/36-securedrop-workstation.policy")
+    assert os.path.exists("/etc/qubes/policy.d/31-securedrop-journalist.policy")
+    assert os.path.exists("/etc/qubes/policy.d/32-securedrop-journalist.policy")
+    assert os.path.exists("/etc/qubes/policy.d/36-securedrop-journalist.policy")
 
 
 @pytest.mark.provisioning
@@ -95,17 +95,31 @@ def test_admin_clipboard_from_other_denied(all_vms: VMCollection) -> None:
 
 
 @pytest.mark.provisioning
-def test_sdlog_from_sdw_to_sdlog_allowed(sdw_tagged_vms: list[QubesVM]) -> None:
+@needs_journalist
+def test_sdlog_from_journalist_sdw_to_sdlog_allowed(journalist_tagged_vms: list[QubesVM]) -> None:
     """
     All SDW VMs should be permitted to send logs to `sd-log`,
-    with the grant applying to all SDW VMs via `@tag:sd-workstation`.
+    with the grant applying to all SDW VMs via `@tag:sd-journalist`.
     """
-    for vm in sdw_tagged_vms:
+    for vm in journalist_tagged_vms:
         if vm.name == "sd-log":
             continue
         assert policy_exists(
             vm.name, "sd-log", "securedrop.Log"
         ), f"Missing for logs from {vm} to sd-log"
+
+
+@pytest.mark.provisioning
+@needs_admin
+def test_sdlog_from_admin_sdw_to_sdlog_rejected(admin_tagged_vms: list[QubesVM]) -> None:
+    """
+    All SDW VMs should be permitted to send logs to `sd-log`,
+    with the grant applying to all SDW VMs via `@tag:sd-journalist`.
+    """
+    for vm in admin_tagged_vms:
+        assert not policy_exists(
+            vm.name, "sd-log", "securedrop.Log"
+        ), f"Not expecting logs from {vm} to sd-log"
 
 
 # securedrop.Log from anything else to sd-log should be denied

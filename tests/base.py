@@ -123,6 +123,10 @@ def is_journalist_qube(qube: QubesVM) -> bool:
     return is_workstation_qube(qube) and JOURNALIST_TAG in qube.tags
 
 
+def is_admin_qube(qube: QubesVM) -> bool:
+    return is_workstation_qube(qube) and ADMIN_TAG in qube.tags
+
+
 class QubeWrapper:
     def __init__(
         self,
