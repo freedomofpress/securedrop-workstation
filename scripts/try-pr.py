@@ -34,7 +34,7 @@ CLIENT = Target(
     default_branch="main",
     make_target="build-debs",
     templates=[INBOX_TEMPLATE, VIEWER_TEMPLATE],
-    tag="sd-workstation",
+    tag="sd-journalist",
     # Manually start sd-proxy so Tor can start up early
     start_vms=["sd-proxy"],
     done_message="You can start the app with `make run-app`.",
