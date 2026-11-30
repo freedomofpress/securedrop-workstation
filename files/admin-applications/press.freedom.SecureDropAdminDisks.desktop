@@ -1,0 +1,7 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Terminal=false
+Icon=drive-harddisk
+Name=sd-admin-usb Disks
+Exec=sdw-updater --launch "sd-admin-usb Disks" sd-admin-usb org.gnome.DiskUtility

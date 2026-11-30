@@ -2,6 +2,8 @@
 Integration tests for the "sd-admin" VM.
 """
 
+from pathlib import Path
+
 import pytest
 from qubesadmin.app import VMCollection
 
@@ -75,7 +77,16 @@ def test_admin_menu_favorites(all_vms: VMCollection) -> None:
         "press.freedom.SecureDropSourceInterface.desktop",
         "press.freedom.SecureDropSshApp.desktop",
         "press.freedom.SecureDropSshMon.desktop",
+        "press.freedom.SecureDropAdminFirewallBrowser.desktop",
+        "press.freedom.SecureDropAdminTerminal.desktop",
+        "press.freedom.SecureDropAdminFiles.desktop",
+        "press.freedom.SecureDropAdminDisks.desktop",
+        "press.freedom.SecureDropDom0Terminal.desktop",
+        "qubes-backup.desktop",
     ]
+    # A favorite whose .desktop file is missing silently doesn't show up
+    for favorite in favorites.split():
+        assert (Path("/usr/share/applications") / favorite).exists(), favorite
     # No favorites on the qubes themselves, which would bypass sdw-updater
     for vm in all_vms:
         if vm.name != "dom0":
