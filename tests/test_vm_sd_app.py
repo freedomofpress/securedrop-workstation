@@ -8,6 +8,7 @@ from qubesadmin.app import VMCollection
 
 from securedrop_manage.config_types import Dom0Config
 from tests.base import (
+    JOURNALIST_TAG,
     SD_INBOX_TEMPLATE,
     SD_TAG,
     QubeWrapper,
@@ -75,6 +76,7 @@ def test_sd_app_config(dom0_config: Dom0Config, qube: QubeWrapper, all_vms: VMCo
     assert not vm.template_for_dispvms
     assert "service.securedrop-log-server" not in vm.features
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags
     assert "sd-client" in vm.tags
     # Check the size of the private volume
     # Should be 10GB

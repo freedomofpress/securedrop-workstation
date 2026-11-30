@@ -12,6 +12,7 @@ from qubesadmin.vm import QubesVM
 from securedrop_manage.config_types import Dom0Config
 from tests.base import (
     DEBIAN_VERSION,
+    JOURNALIST_TAG,
     SD_INBOX_TEMPLATE,
     SD_TAG,
     QubeWrapper,
@@ -122,6 +123,7 @@ def test_sd_log_config(qube: QubeWrapper, dom0_config: Dom0Config, all_vms: VMCo
 
     assert not vm.template_for_dispvms
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags
     # Check the size of the private volume
     # Should be same of config.json
     # >>> 1024 * 1024 * 5 * 1024

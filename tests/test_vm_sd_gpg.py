@@ -12,6 +12,7 @@ from qubesadmin.app import VMCollection
 
 from securedrop_manage.config_types import Dom0Config
 from tests.base import (
+    JOURNALIST_TAG,
     SD_INBOX_TEMPLATE,
     SD_TAG,
     QubeWrapper,
@@ -144,3 +145,4 @@ def test_sd_gpg_config(all_vms: VMCollection) -> None:
     assert vm.features["service.securedrop-get-secret-keys"] == "1"
     assert vm.features["service.securedrop-gpg-dismiss-prompt"] == "1"
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags

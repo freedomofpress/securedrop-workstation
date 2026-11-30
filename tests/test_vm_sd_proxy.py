@@ -8,6 +8,7 @@ from qubesadmin.app import VMCollection
 
 from securedrop_manage.config_types import Dom0Config
 from tests.base import (
+    JOURNALIST_TAG,
     SD_INBOX_TEMPLATE,
     SD_TAG,
     QubeWrapper,
@@ -80,6 +81,7 @@ def test_sd_proxy_config(all_vms: VMCollection, qube: QubeWrapper) -> None:
     assert not vm.provides_network
     assert vm.default_dispvm is None
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags
     assert vm.features["service.securedrop-mime-handling"] == "1"
     assert vm.features["service.securedrop-arti"] == "1"
     assert vm.features["vm-config.SD_MIME_HANDLING"] == "default"
@@ -105,6 +107,7 @@ def test_sd_proxy_dvm_config(all_vms: VMCollection, dom0_config: Dom0Config) -> 
     assert vm.template.name == SD_INBOX_TEMPLATE
     assert vm.default_dispvm is None
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags
     assert not vm.autostart
     assert "service.securedrop-mime-handling" not in vm.features
 

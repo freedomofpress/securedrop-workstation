@@ -9,6 +9,7 @@ import pytest
 from qubesadmin.app import VMCollection
 
 from tests.base import (
+    JOURNALIST_TAG,
     SD_TAG,
     QubeWrapper,
 )
@@ -114,6 +115,7 @@ def test_sd_printers_config(qube_sd_printers: QubeWrapper) -> None:
     vm_type = vm.klass
     assert vm_type == "DispVM"
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags
 
     assert vm.features["service.avahi"] == "1"
     assert vm.features["service.cups"] == "1"
@@ -134,6 +136,7 @@ def test_sd_devices_config(qube_sd_devices: QubeWrapper) -> None:
     vm_type = vm.klass
     assert vm_type == "DispVM"
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags
 
     # NOTE: earlier versions had this enabled (before 'sd-printers' introduced)
     assert "service.avahi" not in vm.features
@@ -154,6 +157,7 @@ def test_sd_devices_dvm_config(all_vms: VMCollection) -> None:
     nvm = vm.netvm
     assert nvm is None
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags
     assert vm.template_for_dispvms
 
     # NOTE: earlier versions had this enabled

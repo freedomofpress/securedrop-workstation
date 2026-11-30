@@ -12,6 +12,8 @@ import pytest
 from qubesadmin.app import VMCollection
 
 from tests.base import (
+    ADMIN_TAG,
+    JOURNALIST_TAG,
     SD_ADMIN_TEMPLATE,
     SD_INBOX_TEMPLATE,
     SD_TAG,
@@ -24,6 +26,7 @@ from tests.base import (
 # Only what can't be derived from the vault kind ("journalist" or "admin")
 TEMPLATES = {"journalist": SD_INBOX_TEMPLATE, "admin": SD_ADMIN_TEMPLATE}
 PACKAGES = {"journalist": "securedrop-vault", "admin": "securedrop-admin-qubes"}
+TAGS = {"journalist": JOURNALIST_TAG, "admin": ADMIN_TAG}
 
 
 @pytest.fixture(scope="module", params=["journalist", "admin"])
@@ -100,6 +103,7 @@ def test_vault_config(kind: str, all_vms: VMCollection) -> None:
     assert vm.features["service.paxctld"] == "1"
     assert vm.features[f"service.securedrop-setup-{kind}-vault"] == "1"
     assert SD_TAG in vm.tags
+    assert TAGS[kind] in vm.tags
     assert f"sd-{kind}" in vm.tags
 
     # KeePassXC is listed in the menu items

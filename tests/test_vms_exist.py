@@ -3,6 +3,7 @@ from qubesadmin.app import VMCollection
 from qubesadmin.vm import QubesVM
 
 from tests.base import (
+    JOURNALIST_TAG,
     SD_INBOX_TEMPLATE,
     SD_JOURNALIST_VMS,
     SD_TAG,
@@ -80,6 +81,7 @@ def test_sd_inbox_template(all_vms: VMCollection) -> None:
     vm = all_vms[SD_INBOX_TEMPLATE]
     assert vm.netvm is None
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags
 
 
 @pytest.mark.provisioning
@@ -90,3 +92,4 @@ def test_sd_viewer_template(all_vms: VMCollection) -> None:
     vm = all_vms[SD_VIEWER_TEMPLATE]
     assert vm.netvm is None
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags

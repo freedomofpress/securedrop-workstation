@@ -12,6 +12,7 @@ from qubesadmin.app import VMCollection
 
 from securedrop_manage.config_types import Dom0Config
 from tests.base import (
+    JOURNALIST_TAG,
     SD_TAG,
     SD_VIEWER_TEMPLATE,
     QubeWrapper,
@@ -144,6 +145,7 @@ def test_sd_viewer_config(all_vms: VMCollection, dom0_config: Dom0Config) -> Non
     assert not vm.provides_network
     assert vm.template_for_dispvms
     assert SD_TAG in vm.tags
+    assert JOURNALIST_TAG in vm.tags
 
     # MIME handling
     assert vm.features["service.securedrop-mime-handling"] == "1"
