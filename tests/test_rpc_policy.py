@@ -35,9 +35,9 @@ def policy_exists(source: str, target: str, service: str) -> bool:
 @needs_journalist
 def test_policy_files_exist() -> None:
     """verify the policies are installed"""
-    assert os.path.exists("/etc/qubes/policy.d/31-securedrop-workstation.policy")
-    assert os.path.exists("/etc/qubes/policy.d/32-securedrop-workstation.policy")
-    assert os.path.exists("/etc/qubes/policy.d/36-securedrop-workstation.policy")
+    assert os.path.exists("/etc/qubes/policy.d/31-securedrop-journalist.policy")
+    assert os.path.exists("/etc/qubes/policy.d/32-securedrop-journalist.policy")
+    assert os.path.exists("/etc/qubes/policy.d/36-securedrop-journalist.policy")
 
 
 @pytest.mark.provisioning

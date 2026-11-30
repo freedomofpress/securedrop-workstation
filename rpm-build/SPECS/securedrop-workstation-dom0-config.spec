@@ -115,9 +115,9 @@ install -m 644 files/94-securedrop-dom0-manager-user.preset %{buildroot}%{_userp
 install -m 644 files/95-securedrop-systemd-user.preset %{buildroot}%{_userpresetdir}/
 
 install -m 755 -d %{buildroot}/etc/qubes/policy.d/
-install -m 644 files/31-securedrop-workstation.policy %{buildroot}/etc/qubes/policy.d/
-install -m 644 files/32-securedrop-workstation.policy %{buildroot}/etc/qubes/policy.d/
-install -m 644 files/36-securedrop-workstation.policy %{buildroot}/etc/qubes/policy.d/
+install -m 644 files/31-securedrop-journalist.policy %{buildroot}/etc/qubes/policy.d/
+install -m 644 files/32-securedrop-journalist.policy %{buildroot}/etc/qubes/policy.d/
+install -m 644 files/36-securedrop-journalist.policy %{buildroot}/etc/qubes/policy.d/
 
 # USB attachment handling
 install -m 755 files/securedrop-usb-attach.py %{buildroot}/usr/bin/securedrop-usb-attach
@@ -179,9 +179,9 @@ install -m 644 files/admin-applications/*.desktop %{buildroot}%{_datadir}/applic
 %{_unitdir}/securedrop-logind-override-disable.service
 %{_userpresetdir}/95-securedrop-systemd-user.preset
 
-%attr(664, root, root) /etc/qubes/policy.d/31-securedrop-workstation.policy
-%attr(664, root, root) /etc/qubes/policy.d/32-securedrop-workstation.policy
-%attr(664, root, root) /etc/qubes/policy.d/36-securedrop-workstation.policy
+%attr(664, root, root) /etc/qubes/policy.d/31-securedrop-journalist.policy
+%attr(664, root, root) /etc/qubes/policy.d/32-securedrop-journalist.policy
+%attr(664, root, root) /etc/qubes/policy.d/36-securedrop-journalist.policy
 
 # qrexec service for journalist secret keys
 %attr(755, root, root) /etc/qubes-rpc/securedrop.GetSecretKeys
