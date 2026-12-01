@@ -869,7 +869,7 @@ class TestImportKeePassXCDatabase:
         (persistent / "Passwords.kdbx").write_text("current\n")
         (persistent / "notes.txt").write_text("not a database\n")
 
-        assert configure.find_keepassxc_databases() == [
+        assert tails_import.find_keepassxc_databases() == [
             persistent / "Passwords.kdbx",
             persistent / "Archive/old.KDBX",
         ]
@@ -879,20 +879,20 @@ class TestImportKeePassXCDatabase:
         checkout.mkdir(parents=True)
         (checkout / "securedrop-keepassx.kdbx").write_text("template\n")
 
-        assert configure.find_keepassxc_databases() == []
+        assert tails_import.find_keepassxc_databases() == []
 
     def test_find_fails_without_persistent_storage(self, fake_qubes: dict[str, Path]) -> None:
         fake_qubes["usb_persistent"].rmdir()
 
         with pytest.raises(manage.ManageException, match="Error searching"):
-            configure.find_keepassxc_databases()
+            tails_import.find_keepassxc_databases()
 
     @pytest.mark.parametrize(("response", "chosen"), [("y", True), ("n", False), ("", False)])
     def test_prompt_single(self, mocker: Any, response: str, chosen: bool) -> None:
         mocker.patch("builtins.input", return_value=response)
         path = Path("/Persistent/Passwords.kdbx")
 
-        assert configure._prompt_choose_keepassxc_database([path]) == (path if chosen else None)
+        assert tails_import._prompt_choose_keepassxc_database([path]) == (path if chosen else None)
 
     @pytest.mark.parametrize(
         ("response", "index"), [("1", 0), ("2", 1), ("", None), ("3", None), ("x", None)]
@@ -902,13 +902,13 @@ class TestImportKeePassXCDatabase:
         paths = [Path("/Persistent/Passwords.kdbx"), Path("/Persistent/old.kdbx")]
 
         expected = None if index is None else paths[index]
-        assert configure._prompt_choose_keepassxc_database(paths) == expected
+        assert tails_import._prompt_choose_keepassxc_database(paths) == expected
 
     def test_copies_database(self, fake_qubes: dict[str, Path]) -> None:
         source = fake_qubes["usb_persistent"] / "Passwords.kdbx"
         source.write_text("secrets\n")
 
-        assert configure.copy_keepassxc_database(source)
+        assert tails_import.copy_keepassxc_database(source)
 
         vault_kdbx = fake_qubes["vault_kdbx"]
         assert vault_kdbx.read_text() == "secrets\n"
@@ -926,7 +926,7 @@ class TestImportKeePassXCDatabase:
         vault_kdbx.write_text(fake_qubes["vault_kdbx_template"].read_text())
         prompt = mocker.patch("builtins.input")
 
-        assert configure.copy_keepassxc_database(source)
+        assert tails_import.copy_keepassxc_database(source)
 
         prompt.assert_not_called()
         assert vault_kdbx.read_text() == "secrets\n"
@@ -942,7 +942,7 @@ class TestImportKeePassXCDatabase:
         vault_kdbx.write_text("existing\n")
         mocker.patch("builtins.input", return_value="n")
 
-        assert not configure.copy_keepassxc_database(source)
+        assert not tails_import.copy_keepassxc_database(source)
 
         assert vault_kdbx.read_text() == "existing\n"
         assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == ["admin.kdbx"]
@@ -957,7 +957,7 @@ class TestImportKeePassXCDatabase:
         vault_kdbx.write_text("existing\n")
         mocker.patch("builtins.input", return_value="y")
 
-        assert configure.copy_keepassxc_database(source)
+        assert tails_import.copy_keepassxc_database(source)
 
         assert vault_kdbx.read_text() == "secrets\n"
         assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == ["admin.kdbx"]
@@ -971,7 +971,7 @@ class TestImportKeePassXCDatabase:
         mocker.patch("builtins.input", return_value="y")
 
         with pytest.raises(manage.ManageException, match="Error copying"):
-            configure.copy_keepassxc_database(fake_qubes["usb_persistent"] / "missing.kdbx")
+            tails_import.copy_keepassxc_database(fake_qubes["usb_persistent"] / "missing.kdbx")
 
         assert vault_kdbx.read_text() == "existing\n"
         assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == ["admin.kdbx"]
@@ -983,7 +983,7 @@ class TestImportKeePassXCDatabase:
         ]
         (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
 
-        assert not configure.import_keepassxc_database()
+        assert not tails_import.import_keepassxc_database()
         assert not fake_qubes["vault_kdbx"].exists()
 
     def test_skips_without_database(
@@ -991,7 +991,7 @@ class TestImportKeePassXCDatabase:
     ) -> None:
         prompt = mocker.patch("builtins.input")
 
-        assert not configure.import_keepassxc_database()
+        assert not tails_import.import_keepassxc_database()
 
         prompt.assert_not_called()
         assert "No KeePassXC database found" in capsys.readouterr().out
@@ -1004,7 +1004,7 @@ class TestImportKeePassXCDatabase:
         (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
         mocker.patch("builtins.input", return_value="y")
 
-        configure.import_admin_config()
+        tails_import.import_admin_config()
 
         assert fake_qubes["vault_kdbx"].read_text() == "secrets\n"
         assert "KeePassXC database imported" in capsys.readouterr().out
@@ -1016,10 +1016,10 @@ class TestImportKeePassXCDatabase:
         (fake_qubes["usb"] / "site-specific").write_text("app_hostname: app\n")
         mocker.patch("builtins.input", return_value="y")
         mocker.patch.object(
-            configure, "find_keepassxc_databases", side_effect=manage.ManageException("boom")
+            tails_import, "find_keepassxc_databases", side_effect=manage.ManageException("boom")
         )
 
-        configure.import_admin_config()
+        tails_import.import_admin_config()
 
         assert (fake_qubes["sd_admin"] / "site-specific").exists()
         out = capsys.readouterr().out
