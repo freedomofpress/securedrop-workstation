@@ -13,8 +13,8 @@ import qubesadmin
 from qubesadmin.app import VMCollection
 from qubesadmin.tests.mock_app import MockQube, QubesTestWrapper
 
+from securedrop_manage import CONFIG_FILENAME, SUBMISSION_KEY_FILENAME, tails_import, usb
 from securedrop_manage import main as manage
-from securedrop_manage import tails_import, usb
 from tests.base import (
     CURRENT_SD_FEDORA_DVM,
     SD_ADMIN_VMS,
@@ -983,3 +983,87 @@ def test_revert_dom0_menu(mocker: Any, features: dict[str, str]) -> None:
     manage.revert_dom0_menu()
 
     assert features == {"unrelated-feature": "1"}
+
+
+def _staged_copies(check_call: MagicMock) -> list[str]:
+    """Basenames of the files `copy_config()` copied into the Salt tree."""
+    return [
+        Path(cmd[-2]).name
+        for cmd in (call.args[0] for call in check_call.call_args_list)
+        if cmd[:2] == ["sudo", "cp"]
+    ]
+
+
+def test_copy_config_stages_config_json(mocker: Any) -> None:
+    check_call = mocker.patch.object(manage.subprocess, "check_call")
+
+    manage.copy_config()
+
+    assert CONFIG_FILENAME in _staged_copies(check_call)
+
+
+def test_copy_config_does_not_stage_submission_key(mocker: Any) -> None:
+    """
+    The Submission Private Key must never be written into the Salt tree.
+
+    Qubes copies the whole of /srv into a per-qube management disposable for
+    every qube it configures, so a secret staged there is handed to all of
+    them -- including the one with root over sd-proxy.
+    """
+    check_call = mocker.patch.object(manage.subprocess, "check_call")
+
+    manage.copy_config()
+
+    assert SUBMISSION_KEY_FILENAME not in _staged_copies(check_call)
+
+
+def test_copy_config_removes_a_previously_staged_submission_key(mocker: Any) -> None:
+    """A key staged by an earlier version is cleaned up on the next apply."""
+    check_call = mocker.patch.object(manage.subprocess, "check_call")
+
+    manage.copy_config()
+
+    removed = [
+        Path(cmd[-1])
+        for cmd in (call.args[0] for call in check_call.call_args_list)
+        if cmd[:2] == ["sudo", "rm"]
+    ]
+
+    assert manage.SALT_PATH / SUBMISSION_KEY_FILENAME in removed
+
+
+def test_no_salt_state_sources_the_submission_key(proj_root: Path) -> None:
+    """
+    No Salt state may source the Submission Private Key from the Salt tree.
+
+    If one did, the key would have to be staged under /srv again, which is
+    what distributes it to every management disposable. sd-gpg loads the key
+    from dom0 over securedrop.GetSecretKeys instead.
+    """
+    offenders = []
+    for tree in ("securedrop_salt", "admin_salt", "securedrop_shared"):
+        for path in sorted((Path(proj_root) / tree).rglob("*")):
+            if not path.is_file():
+                continue
+            lines = path.read_text(errors="ignore").splitlines()
+            for lineno, line in enumerate(lines, 1):
+                if "salt://" in line and SUBMISSION_KEY_FILENAME in line:
+                    offenders.append(f"{path.relative_to(Path(proj_root))}:{lineno}")
+
+    assert offenders == []
+
+
+def test_rpm_spec_does_not_declare_a_staged_submission_key(proj_root: Path) -> None:
+    """
+    The spec must not %ghost the Submission Private Key under /srv/salt.
+
+    `%ghost %attr(0644, root, root)` declares world-readable as the expected
+    state for a private key, and declaring it at all implies it belongs in
+    the Salt tree.
+    """
+    spec_path = Path(proj_root) / "rpm-build/SPECS/securedrop-workstation-dom0-config.spec"
+    staged_key = str(manage.SALT_PATH / SUBMISSION_KEY_FILENAME)
+
+    offenders = [line for line in spec_path.read_text().splitlines() if staged_key in line]
+
+    assert offenders == []

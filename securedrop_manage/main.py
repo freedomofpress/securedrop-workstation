@@ -199,11 +199,23 @@ def move_legacy_config(old_location: Path, new_location: Path) -> None:
 
 def copy_config() -> None:
     """
-    Copies config.json and sd-journalist.sec to /srv/salt/securedrop_salt
+    Copies config.json to /srv/salt/securedrop_salt
+
+    The Submission Private Key is deliberately not staged here. Qubes copies
+    the whole of /srv into a per-qube management disposable for every qube it
+    configures -- qubessalt.ManageVM.prepare_salt_config_for_vm() copies the
+    tree and prunes only pillar_roots -- so a secret written into the Salt
+    tree is handed to every one of those disposables.
+
+    Nothing reads the key from there: sd-gpg fetches it from dom0 over the
+    securedrop.GetSecretKeys qrexec service, and the last Salt state that
+    read it out of the tree was removed in 4a6fd77. A copy left behind by an
+    earlier version is removed below.
     """
     try:
         subprocess.check_call(["sudo", "cp", CONFIG_PATH / CONFIG_FILENAME, SALT_PATH])
-        subprocess.check_call(["sudo", "cp", CONFIG_PATH / SUBMISSION_KEY_FILENAME, SALT_PATH])
+        # Remove a key staged here by an earlier version of this tool.
+        subprocess.check_call(["sudo", "rm", "-f", SALT_PATH / SUBMISSION_KEY_FILENAME])
     except subprocess.CalledProcessError:
         raise ManageException("Error copying configuration")
 

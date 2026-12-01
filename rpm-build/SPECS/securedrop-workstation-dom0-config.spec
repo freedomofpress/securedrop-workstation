@@ -170,7 +170,6 @@ install -m 644 files/admin-applications/*.desktop %{buildroot}%{_datadir}/applic
 /srv/salt/securedrop_salt/*
 # Copied into place by securedrop-manage at provisioning time
 %ghost %attr(0644, root, root) /srv/salt/securedrop_salt/config.json
-%ghost %attr(0644, root, root) /srv/salt/securedrop_salt/sd-journalist.sec
 %attr(755, root, root) %{_bindir}/securedrop-submission-key
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropUpdater.desktop
 %{_userunitdir}/securedrop-user-xfce-settings.service
