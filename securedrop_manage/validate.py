@@ -20,7 +20,7 @@ from securedrop_manage import (
     SUBMISSION_KEY_FILENAME,
     ManageException,
 )
-from securedrop_manage.config_types import AdminConfig, Dom0Config, ValidationError
+from securedrop_manage.config_types import AdminConfig, JournalistConfig, ValidationError
 from securedrop_manage.products import Product
 
 
@@ -37,7 +37,7 @@ def validate_config(path: Path, product: Product) -> None:
 class JournalistConfigValidator:
     """
     Structural validation of `config.json` lives in `securedrop_manage.config_types`; see
-    `Dom0Config.parse`. The class below additionally cross-checks the config
+    `JournalistConfig.parse`. The class below additionally cross-checks the config
     against on-disk state: the Submission secret key file and existing
     private volumes for Qubes AppVMs.
     """
@@ -50,7 +50,7 @@ class JournalistConfigValidator:
             self.config_filepath = CONFIG_FILENAME
             self.secret_key_filepath = SUBMISSION_KEY_FILENAME
         self.confirm_config_file_exists()
-        self.config: Dom0Config = Dom0Config.parse(self.read_config_file())
+        self.config: JournalistConfig = JournalistConfig.parse(self.read_config_file())
         self.confirm_submission_privkey_file()
         self.confirm_submission_privkey_fingerprint()
         self.validate_existing_size()

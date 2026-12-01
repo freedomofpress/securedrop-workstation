@@ -21,7 +21,7 @@ from qubesadmin.app import VMCollection
 from qubesadmin.features import Features
 from qubesadmin.vm import QubesVM
 
-from securedrop_manage.config_types import Dom0Config
+from securedrop_manage.config_types import JournalistConfig
 from securedrop_manage.products import PRODUCTS_PATH
 from tests.base import (
     CURRENT_FEDORA_TEMPLATE,
@@ -228,8 +228,8 @@ def mock_block_device(all_vms: VMCollection, worker_id: str, testrun_uid: str) -
 
 
 @pytest.fixture(scope="session")
-def dom0_config(needs_journalist: None, proj_root: os.PathLike) -> Dom0Config:
-    """Make the dom0 "config.json" available to tests."""
+def journalist_config(needs_journalist: None, proj_root: os.PathLike) -> JournalistConfig:
+    """Make the journalist's dom0 "config.json" available to tests."""
     with open(os.path.join(proj_root, "config.json")) as c:
         config = json.load(c)
         # TODO: in the future, when "config.json" does not include an env declaration,
@@ -238,11 +238,11 @@ def dom0_config(needs_journalist: None, proj_root: os.PathLike) -> Dom0Config:
         if "environment" not in config:
             warnings.warn("no 'environment' detected in config.json, assuming prod", stacklevel=2)
             config["environment"] = "prod"
-    return Dom0Config.parse(config)
+    return JournalistConfig.parse(config)
 
 
 @pytest.fixture(scope="session")
-def dom0_config_environment(needs_dom0: None, proj_root: os.PathLike) -> str:
+def shared_config_environment(needs_dom0: None, proj_root: os.PathLike) -> str:
     """Make the dom0 "config.json" environment available to tests.
 
     This works on both journalist or admin workstations.

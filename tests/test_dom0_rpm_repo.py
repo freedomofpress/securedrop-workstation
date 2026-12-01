@@ -49,14 +49,14 @@ def test_rpm_releasever_substitution() -> None:
 
 
 @pytest.fixture(scope="session")
-def repo_config(dom0_config_environment: str) -> dict[str, str]:
+def repo_config(shared_config_environment: str) -> dict[str, str]:
     """
     Look up the appropriate Yum repo configuration, based on config.json.
     """
     # The dom0 fixture defaults to "prod" for the environment key.
     # It's possible that we can fall back to inferring the env based on
     # which keyring RPM packages are installed in dom0.
-    return REPO_CONFIG[dom0_config_environment].copy()
+    return REPO_CONFIG[shared_config_environment].copy()
 
 
 def test_rpm_repo_config(repo_config: dict[str, str]) -> None:
@@ -83,7 +83,7 @@ def test_rpm_repo_config(repo_config: dict[str, str]) -> None:
     assert found_lines == wanted_lines
 
 
-def test_dom0_has_keyring_package(dom0_config_environment: str) -> None:
+def test_dom0_has_keyring_package(shared_config_environment: str) -> None:
     """
     Confirm that the "securedrop-workstation-keyring" package is installed in dom0,
     and that the variant of the package is appropriate for the configured env,
@@ -96,7 +96,7 @@ def test_dom0_has_keyring_package(dom0_config_environment: str) -> None:
     # "environment" anymore.
     # Until then, the order matters; a dev setup may also have
     # a staging package, but not vice-versa.
-    if dom0_config_environment == "dev":
+    if shared_config_environment == "dev":
         assert _is_installed("securedrop-workstation-keyring-dev")
-    elif dom0_config_environment == "staging":
+    elif shared_config_environment == "staging":
         assert _is_installed("securedrop-workstation-keyring-staging")

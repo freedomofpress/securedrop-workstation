@@ -1,7 +1,7 @@
 """
 Unit tests for the parsers in `securedrop_manage.config_types`.
 
-`Dom0Config.parse` and its component parsers convert raw `json.load`-style
+`JournalistConfig.parse` and its component parsers convert raw `json.load`-style
 dicts into validated, frozen typed objects. These tests exercise each branch
 of that parser without touching the filesystem or invoking GPG.
 
@@ -23,8 +23,8 @@ import pytest
 
 from securedrop_manage.config_types import (
     AdminConfig,
-    Dom0Config,
     HidservConfig,
+    JournalistConfig,
     ValidationError,
     VmSizes,
 )
@@ -41,7 +41,7 @@ def _load(name: str) -> Any:
 
 
 def test_parse_good_config() -> None:
-    cfg = Dom0Config.parse(_load("testconfig.json"))
+    cfg = JournalistConfig.parse(_load("testconfig.json"))
     assert cfg.submission_key_fpr == "65A1B5FF195B56353CC63DFFCC40EF1228271441"
     assert cfg.environment == "prod"
     assert cfg.hidserv.hostname.endswith(".onion")
@@ -115,7 +115,7 @@ def test_parse_good_config() -> None:
 )
 def test_parse_rejects_fixture(fixture: str, expected: str) -> None:
     with pytest.raises(ValidationError, match=re.escape(expected)):
-        Dom0Config.parse(_load(fixture))
+        JournalistConfig.parse(_load(fixture))
 
 
 # --- Type-confusion: paths a hand-edit is unlikely to take ------------------
@@ -123,21 +123,21 @@ def test_parse_rejects_fixture(fixture: str, expected: str) -> None:
 
 def test_parse_rejects_non_dict_top_level() -> None:
     with pytest.raises(ValidationError, match="must contain a JSON object"):
-        Dom0Config.parse([])
+        JournalistConfig.parse([])
 
 
 def test_parse_rejects_non_dict_hidserv() -> None:
     raw = _load("testconfig.json")
     raw["hidserv"] = "not-a-dict"
     with pytest.raises(ValidationError, match=re.escape("'hidserv' must be a JSON object")):
-        Dom0Config.parse(raw)
+        JournalistConfig.parse(raw)
 
 
 def test_parse_rejects_non_dict_vmsizes() -> None:
     raw = _load("testconfig.json")
     raw["vmsizes"] = [10, 5]
     with pytest.raises(ValidationError, match=re.escape("'vmsizes' must be a JSON object")):
-        Dom0Config.parse(raw)
+        JournalistConfig.parse(raw)
 
 
 def test_parse_rejects_bool_as_sd_app() -> None:
@@ -145,27 +145,27 @@ def test_parse_rejects_bool_as_sd_app() -> None:
     raw = _load("testconfig.json")
     raw["vmsizes"]["sd_app"] = True
     with pytest.raises(ValidationError, match="sd-app must be an integer value"):
-        Dom0Config.parse(raw)
+        JournalistConfig.parse(raw)
 
 
 def test_parse_rejects_bool_as_sd_log() -> None:
     raw = _load("testconfig.json")
     raw["vmsizes"]["sd_log"] = False
     with pytest.raises(ValidationError, match="sd-log must be an integer value"):
-        Dom0Config.parse(raw)
+        JournalistConfig.parse(raw)
 
 
 # --- Frozen / immutability invariant ----------------------------------------
 
 
-def test_dom0_config_is_frozen() -> None:
-    cfg = Dom0Config.parse(_load("testconfig.json"))
+def test_journalist_config_is_frozen() -> None:
+    cfg = JournalistConfig.parse(_load("testconfig.json"))
     with pytest.raises(FrozenInstanceError):
         cfg.environment = "dev"  # type: ignore[misc]
 
 
 def test_nested_dataclasses_are_frozen() -> None:
-    cfg = Dom0Config.parse(_load("testconfig.json"))
+    cfg = JournalistConfig.parse(_load("testconfig.json"))
     with pytest.raises(FrozenInstanceError):
         cfg.hidserv.hostname = "x"  # type: ignore[misc]
     with pytest.raises(FrozenInstanceError):

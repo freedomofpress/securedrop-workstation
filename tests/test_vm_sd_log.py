@@ -9,7 +9,7 @@ import pytest
 from qubesadmin.app import VMCollection
 from qubesadmin.vm import QubesVM
 
-from securedrop_manage.config_types import Dom0Config
+from securedrop_manage.config_types import JournalistConfig
 from tests.base import (
     DEBIAN_VERSION,
     JOURNALIST_TAG,
@@ -105,7 +105,9 @@ def test_sd_log_service(qube: QubeWrapper) -> None:
 
 
 @pytest.mark.provisioning
-def test_sd_log_config(qube: QubeWrapper, dom0_config: Dom0Config, all_vms: VMCollection) -> None:
+def test_sd_log_config(
+    qube: QubeWrapper, journalist_config: JournalistConfig, all_vms: VMCollection
+) -> None:
     """
     Confirm that qvm-prefs match expectations for the sd-log VM.
     """
@@ -127,6 +129,6 @@ def test_sd_log_config(qube: QubeWrapper, dom0_config: Dom0Config, all_vms: VMCo
     # Check the size of the private volume
     # Should be same of config.json
     # >>> 1024 * 1024 * 5 * 1024
-    size = dom0_config.vmsizes.sd_log
+    size = journalist_config.vmsizes.sd_log
     vol = vm.volumes["private"]
     assert vol.size == size * 1024 * 1024 * 1024
