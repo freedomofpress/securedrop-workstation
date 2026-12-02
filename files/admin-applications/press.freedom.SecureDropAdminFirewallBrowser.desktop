@@ -1,0 +1,7 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Terminal=false
+Icon=web-browser
+Name=sd-admin Browser for Firewall Config
+Exec=sdw-updater --launch "sd-admin Browser for Firewall Config" sd-admin firefox-esr

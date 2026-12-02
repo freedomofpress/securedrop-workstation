@@ -65,4 +65,10 @@ sd-admin-dom0-menu:
           press.freedom.SecureDropSourceInterface.desktop
           press.freedom.SecureDropSshApp.desktop
           press.freedom.SecureDropSshMon.desktop
+          press.freedom.SecureDropAdminFirewallBrowser.desktop
+          press.freedom.SecureDropAdminTerminal.desktop
+          press.freedom.SecureDropAdminFiles.desktop
+          press.freedom.SecureDropAdminDisks.desktop
+          press.freedom.SecureDropDom0Terminal.desktop
+          qubes-backup.desktop
       - menu-initial-page: favorites_page

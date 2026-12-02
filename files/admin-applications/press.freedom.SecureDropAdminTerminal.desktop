@@ -1,0 +1,7 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Terminal=false
+Icon=utilities-terminal
+Name=sd-admin Terminal
+Exec=sdw-updater --launch "sd-admin Terminal" sd-admin xfce4-terminal
