@@ -124,18 +124,19 @@ def test_sdlog_from_admin_sdw_to_sdlog_rejected(admin_tagged_vms: list[QubesVM])
 
 # securedrop.Log from anything else to sd-log should be denied
 @pytest.mark.provisioning
+@needs_journalist
 def test_sdlog_from_other_to_sdlog_denied(
-    all_vms: VMCollection, sdw_tagged_vms: list[QubesVM]
+    all_vms: VMCollection, journalist_tagged_vms: list[QubesVM]
 ) -> None:
     """
-    Only SDW VMs should be permitted to send logs to `sd-log`;
-    all other VMs on the system should not be able to.
+    Only Journalist Workstation VMs should be permitted to send logs to
+    `sd-log`; all other VMs on the system should not be able to.
     """
 
     # Filter out preloaded disposables and side-effects from other tests
     all_vms_set = set([vm for vm in all_vms if is_managed_qube(vm)])
-    non_sd_workstation_vms = all_vms_set.difference(set(sdw_tagged_vms))
-    for vm in non_sd_workstation_vms:
+    non_journalist_vms = all_vms_set.difference(set(journalist_tagged_vms))
+    for vm in non_journalist_vms:
         if vm.name == "sd-log":
             continue
         assert not policy_exists(
@@ -171,10 +172,13 @@ def test_qubesgpg_from_other_to_sdgpg_denied() -> None:
 
 
 @pytest.mark.provisioning
-def test_policy_from_sdgpg_to_dom0_allowed(sdw_tagged_vms: list[QubesVM], qubes_ver: str) -> None:
+@needs_journalist
+def test_policy_from_sdgpg_to_dom0_allowed(
+    journalist_tagged_vms: list[QubesVM], qubes_ver: str
+) -> None:
     """Securedrop.GetSecretKeys only allowed in: sd-gpg -> dom0"""
 
-    for qube in sdw_tagged_vms:
+    for qube in journalist_tagged_vms:
         allowed = policy_exists(qube.name, "dom0", "securedrop.GetSecretKeys")
         if qube.name == "sd-gpg":
             assert allowed
@@ -183,7 +187,7 @@ def test_policy_from_sdgpg_to_dom0_allowed(sdw_tagged_vms: list[QubesVM], qubes_
 
 
 @pytest.mark.provisioning
-def test_usb_policy_sd_workstation(sdw_tagged_vms: list[QubesVM]) -> None:
+def test_usb_policy_sd_workstation(product_tagged_vms: list[QubesVM]) -> None:
     """
     No qrexec USB routes to or from SDW qubes, including sd-devices/sd-printers
     """
@@ -191,7 +195,7 @@ def test_usb_policy_sd_workstation(sdw_tagged_vms: list[QubesVM]) -> None:
     # sd-workstation-tagged VM (or have USB attached from one).
     non_sdw_sources = ["sys-net", "sys-firewall", "sys-usb"]
 
-    for vm in sdw_tagged_vms:
+    for vm in product_tagged_vms:
         for non_sdw_qube in non_sdw_sources:
             for usb_service in ["qubes.USBAttach", "qubes.USB"]:
                 # No external VM should be able to attach USB to an sd-workstation VM.
