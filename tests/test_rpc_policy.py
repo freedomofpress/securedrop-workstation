@@ -104,6 +104,9 @@ def test_admin_clipboard_from_other_denied(all_vms: VMCollection) -> None:
         for vm in all_vms:
             if vm.name == admin_vm.name:
                 continue
+            elif vm.klass == "AdminVM":
+                # dom0 is allowed to paste via ask rule
+                continue
             for pair in ((admin_vm.name, vm.name), (vm.name, admin_vm.name)):
                 if pair in allowed:
                     continue
