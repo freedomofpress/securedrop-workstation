@@ -30,7 +30,6 @@ from tests.base import (
     SD_VIEWER_TEMPLATE,
     is_admin_qube,
     is_journalist_qube,
-    is_workstation_qube,
 )
 from tests.dom0_stubs import IN_DOM0
 
@@ -247,12 +246,6 @@ def all_vms(needs_dom0: None) -> VMCollection:
 
 
 @pytest.fixture
-def sdw_tagged_vms(needs_journalist: None, all_vms: VMCollection) -> list[QubesVM]:
-    """Obtain all SecureDrop Workstation-exclusive qubes"""
-    return list(filter(is_workstation_qube, all_vms))
-
-
-@pytest.fixture
 def journalist_tagged_vms(needs_journalist: None, all_vms: VMCollection) -> list[QubesVM]:
     """Obtain all SecureDrop Workstation-exclusive qubes"""
     return list(filter(is_journalist_qube, all_vms))
@@ -262,6 +255,12 @@ def journalist_tagged_vms(needs_journalist: None, all_vms: VMCollection) -> list
 def admin_tagged_vms(needs_admin: None, all_vms: VMCollection) -> list[QubesVM]:
     """Obtain all Admin qubes that are provisioned"""
     return list(filter(is_admin_qube, all_vms))
+
+
+@pytest.fixture(params=["journalist", "admin"])
+def product_tagged_vms(request: pytest.FixtureRequest) -> list[QubesVM]:
+    """Parameterize for each product based on tags"""
+    return request.getfixturevalue(f"{request.param}_tagged_vms")
 
 
 @pytest.fixture(scope="session", autouse=True)
