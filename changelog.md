@@ -1,5 +1,9 @@
 # changelog
 
+## 1.9.2
+
+* Update to Fedora 44
+
 ## 1.9.1
 
 This release contains a high-priority security fix.

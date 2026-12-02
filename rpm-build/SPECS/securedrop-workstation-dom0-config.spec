@@ -303,7 +303,10 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
-* Wed Nov 18 2026 SecureDrop Team <securedrop@freedom.press> - 1.10.0~rc1-1
+* Wed Dec 02 2026 SecureDrop Team <securedrop@freedom.press> - 1.10.0~rc1-1
+- See changelog.md
+
+* Tue Dec 01 2026 SecureDrop Team <securedrop@freedom.press> - 1.9.2
 - See changelog.md
 
 * Tue Nov 17 2026 SecureDrop Team <securedrop@freedom.press> - 1.9.1
