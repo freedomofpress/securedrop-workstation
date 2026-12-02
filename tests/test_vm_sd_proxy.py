@@ -6,7 +6,7 @@ specifically for the "sd-proxy" VM and related functionality.
 import pytest
 from qubesadmin.app import VMCollection
 
-from securedrop_manage.config_types import Dom0Config
+from securedrop_manage.config_types import JournalistConfig
 from tests.base import (
     JOURNALIST_TAG,
     SD_INBOX_TEMPLATE,
@@ -46,8 +46,8 @@ def test_sd_proxy_package_installed(qube: QubeWrapper) -> None:
 
 
 @pytest.mark.configuration
-def test_tor_hidserv_auth_url(qube: QubeWrapper, dom0_config: Dom0Config) -> None:
-    assert f"http://{dom0_config.hidserv.hostname}" == qube.vm_config_read("SD_PROXY_ORIGIN")
+def test_tor_hidserv_auth_url(qube: QubeWrapper, journalist_config: JournalistConfig) -> None:
+    assert f"http://{journalist_config.hidserv.hostname}" == qube.vm_config_read("SD_PROXY_ORIGIN")
 
 
 @pytest.mark.configuration
@@ -95,7 +95,7 @@ def test_sd_proxy_dvm_services(qube: QubeWrapper, all_vms: VMCollection) -> None
     assert not dvm_qube.service_is_active("securedrop-mime-handling")
 
 
-def test_sd_proxy_dvm_config(all_vms: VMCollection, dom0_config: Dom0Config) -> None:
+def test_sd_proxy_dvm_config(all_vms: VMCollection, journalist_config: JournalistConfig) -> None:
     """
     Confirm that qvm-prefs for the "sd-proxy" DispVM match expectations.
     """
@@ -112,5 +112,5 @@ def test_sd_proxy_dvm_config(all_vms: VMCollection, dom0_config: Dom0Config) -> 
     assert "service.securedrop-mime-handling" not in vm.features
 
     # VM will be marked "internal" only in prod context.
-    if dom0_config.environment == "prod":
+    if journalist_config.environment == "prod":
         assert vm.features.get("internal") == "1"

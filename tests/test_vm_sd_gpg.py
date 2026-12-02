@@ -10,7 +10,7 @@ import tempfile
 import pytest
 from qubesadmin.app import VMCollection
 
-from securedrop_manage.config_types import Dom0Config
+from securedrop_manage.config_types import JournalistConfig
 from tests.base import (
     JOURNALIST_TAG,
     SD_INBOX_TEMPLATE,
@@ -36,11 +36,11 @@ def _extract_fingerprints(gpg_output: str) -> list[str]:
 
 
 @pytest.fixture
-def config_fingerprint(dom0_config: Dom0Config) -> str:
+def config_fingerprint(journalist_config: JournalistConfig) -> str:
     """
     Obtain the fingerprint explicitly configured in dom0 and injected into VMs.
     """
-    return dom0_config.submission_key_fpr
+    return journalist_config.submission_key_fpr
 
 
 @pytest.fixture

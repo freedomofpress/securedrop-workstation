@@ -6,7 +6,7 @@ specifically for the "sd-app" VM and related functionality.
 import pytest
 from qubesadmin.app import VMCollection
 
-from securedrop_manage.config_types import Dom0Config
+from securedrop_manage.config_types import JournalistConfig
 from tests.base import (
     JOURNALIST_TAG,
     SD_INBOX_TEMPLATE,
@@ -58,8 +58,8 @@ def test_sd_app_package_installed(qube: QubeWrapper) -> None:
 
 
 @pytest.mark.provisioning
-def test_sd_client_config(dom0_config: Dom0Config, qube: QubeWrapper) -> None:
-    assert dom0_config.submission_key_fpr == qube.vm_config_read("SD_SUBMISSION_KEY_FPR")
+def test_sd_client_config(journalist_config: JournalistConfig, qube: QubeWrapper) -> None:
+    assert journalist_config.submission_key_fpr == qube.vm_config_read("SD_SUBMISSION_KEY_FPR")
 
 
 @pytest.mark.provisioning
@@ -67,7 +67,9 @@ def test_logging_configured(qube: QubeWrapper) -> None:
     qube.logging_configured()
 
 
-def test_sd_app_config(dom0_config: Dom0Config, qube: QubeWrapper, all_vms: VMCollection) -> None:
+def test_sd_app_config(
+    journalist_config: JournalistConfig, qube: QubeWrapper, all_vms: VMCollection
+) -> None:
     vm = all_vms["sd-app"]
     nvm = vm.netvm
     assert nvm is None
@@ -81,7 +83,7 @@ def test_sd_app_config(dom0_config: Dom0Config, qube: QubeWrapper, all_vms: VMCo
     # Check the size of the private volume
     # Should be 10GB
     # >>> 1024 * 1024 * 10 * 1024
-    size = dom0_config.vmsizes.sd_app
+    size = journalist_config.vmsizes.sd_app
     vol = vm.volumes["private"]
     assert vol.size == size * 1024 * 1024 * 1024
 

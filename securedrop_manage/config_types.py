@@ -3,7 +3,7 @@ Type definitions and parsers for the dom0 `config.json` file.
 
 Each dataclass here is constructed via `<Type>.parse(raw)`, which validates a
 raw dict (typically the output of `json.load`) and returns a frozen, fully-typed
-value. Once a `Dom0Config` exists, every field is the type its annotation says
+value. Once a `JournalistConfig` exists, every field is the type its annotation says
 it is — the parser is the validator.
 """
 
@@ -82,8 +82,8 @@ class VmSizes:
 
 
 @dataclass(frozen=True)
-class Dom0Config:
-    """Wrapper object to encapsulate the entirety of a dom0 config.json"""
+class JournalistConfig:
+    """Wrapper object to encapsulate the entirety of a journalist's dom0 config.json"""
 
     submission_key_fpr: str
     hidserv: HidservConfig
@@ -91,7 +91,7 @@ class Dom0Config:
     vmsizes: VmSizes
 
     @classmethod
-    def parse(cls, raw: Any) -> "Dom0Config":
+    def parse(cls, raw: Any) -> "JournalistConfig":
         if not isinstance(raw, dict):
             raise ValidationError("config.json must contain a JSON object at the top level")
         if "submission_key_fpr" not in raw:

@@ -202,7 +202,7 @@ def test_sd_vm_apt_sources(
     vm_name: str,
     needs: str,
     request: pytest.FixtureRequest,
-    dom0_config_environment: str,
+    shared_config_environment: str,
     all_vms: VMCollection,
 ) -> None:
     """
@@ -220,7 +220,7 @@ def test_sd_vm_apt_sources(
         "/etc/apt/sources.list.d/apt_freedom_press.sources",
     )
 
-    if dom0_config_environment == "prod":
+    if shared_config_environment == "prod":
         # No test sources should be present
         stdout, stderr = vm.run("ls /etc/apt/sources.list.d/")
         sources_list = stdout.decode("utf-8").rstrip("\n")
@@ -229,7 +229,7 @@ def test_sd_vm_apt_sources(
 
     # we're in staging or dev, so check for that file
     components = ["main"]
-    if dom0_config_environment == "dev":
+    if shared_config_environment == "dev":
         components.append("nightlies")
 
     assert_apt_source(
