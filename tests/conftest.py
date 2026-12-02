@@ -269,7 +269,7 @@ def sdw_tagged_vms(needs_journalist: None, all_vms: VMCollection) -> list[QubesV
 
 @pytest.fixture
 def journalist_tagged_vms(needs_journalist: None, all_vms: VMCollection) -> list[QubesVM]:
-    """Obtain all SecureDrop Workstation-exclusive qubes that are provisioned"""
+    """Obtain all Journalist qubes that are provisioned"""
     return list(filter(is_journalist_qube, all_vms))
 
 
