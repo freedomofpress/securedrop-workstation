@@ -19,6 +19,9 @@ addFilter(r"no-manual-page-for-binary")
 addFilter(r"no-%prep-section")
 addFilter(r"no-%check-section")
 
+# we need to remove a file
+addFilter(r"dangerous-command-in-%post rm")
+
 # rpmlint cannot properly track cross-package symlinks
 addFilter(r"dangling-relative-symlink /usr/bin/sdw-admin securedrop-manage")
 

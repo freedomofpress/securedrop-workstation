@@ -48,3 +48,11 @@ def test_trust_desktop_launcher() -> None:
     )
     assert res.returncode == 0, "desktop launcher does not match"
     assert checksum(desktop_file) in res.stdout
+
+
+@pytest.mark.provisioning
+def test_no_submission_key() -> None:
+    """Verify the Submission Key is no longer present in salt config"""
+    subprocess.run(
+        ["sudo", "test", "!", "-e", "/srv/salt/securedrop_salt/sd-journalist.sec"], check=True
+    )

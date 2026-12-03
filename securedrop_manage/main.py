@@ -199,11 +199,10 @@ def move_legacy_config(old_location: Path, new_location: Path) -> None:
 
 def copy_config() -> None:
     """
-    Copies config.json and sd-journalist.sec to /srv/salt/securedrop_salt
+    Copies config.json to /srv/salt/securedrop_salt
     """
     try:
         subprocess.check_call(["sudo", "cp", CONFIG_PATH / CONFIG_FILENAME, SALT_PATH])
-        subprocess.check_call(["sudo", "cp", CONFIG_PATH / SUBMISSION_KEY_FILENAME, SALT_PATH])
     except subprocess.CalledProcessError:
         raise ManageException("Error copying configuration")
 
