@@ -31,6 +31,7 @@ from securedrop_manage import (
     ManageException,
 )
 from securedrop_manage.products import Product, get_installed_product
+from securedrop_manage.submission_key import import_submission_key
 from securedrop_manage.tails_import import import_admin_config, import_journalist_config
 from securedrop_manage.usb import usb_autoattach_paused
 from securedrop_manage.validate import AdminConfigValidator, validate_config
@@ -60,8 +61,21 @@ class Command(Enum):
     IMPORT = "import"
 
 
+class Config(Enum):
+    ANY_TAILS_CONFIG = "tails"
+    SUBMISSION_KEY_PUB = "submission-public-key"
+
+
 class ImportSource(Enum):
     TAILS = "tails"
+    USB = "usb"
+
+
+# What each source can import
+SOURCE_ITEMS = {
+    ImportSource.TAILS: Config.ANY_TAILS_CONFIG,
+    ImportSource.USB: Config.SUBMISSION_KEY_PUB,
+}
 
 
 def rewrite_legacy_args(argv: list[str]) -> list[str]:
@@ -149,6 +163,13 @@ def parse_args(prog: str | None = None, argv: list[str] | None = None) -> argpar
         help="Import credentials and configuration when migrating workstations",
     )
     import_parser.add_argument(
+        "option",
+        nargs="?",
+        choices=[item.value for item in Config],
+        help="Import just this item (default: the workstation configuration)",
+        default=Config.ANY_TAILS_CONFIG.value,
+    )
+    import_parser.add_argument(
         "--from",
         dest="source",
         required=True,
@@ -158,10 +179,21 @@ def parse_args(prog: str | None = None, argv: list[str] | None = None) -> argpar
     args = parser.parse_args(argv)
     args.command = Command(args.command)
     if args.command is Command.IMPORT:
+        args.option = Config(args.option)
         args.source = ImportSource(args.source)
+        if SOURCE_ITEMS[args.source] is not args.option:
+            import_parser.error(
+                f"--from {args.source.value} only imports {SOURCE_ITEMS[args.source].value}"
+            )
     if args.product is Product.ALL:
         # "all" means whatever is installed
         args.product = installed_product
+    if (
+        args.command is Command.IMPORT
+        and args.option is Config.SUBMISSION_KEY_PUB
+        and not args.product.contains_admin
+    ):
+        import_parser.error(f"{args.option.value} can only be imported into the Admin Workstation")
     return args
 
 
@@ -667,7 +699,8 @@ def main() -> None:  # noqa: PLR0912
         refresh_salt()
         perform_uninstall(args.product)
     elif args.command is Command.IMPORT:
-        if args.product.contains_journalist:
+        # The other items are only for the Admin Workstation
+        if args.product.contains_journalist and args.option is Config.ANY_TAILS_CONFIG:
             print(
                 "Preparing to import SecureDrop Workstation configuration...\n\n"
                 "Make sure you have the USB with the submission key and an\n"
@@ -679,10 +712,14 @@ def main() -> None:  # noqa: PLR0912
             except ManageException:
                 import_journalist_config()
         if args.product.contains_admin:
-            validate_config(CONFIG_PATH, Product.ADMIN)
-            # On a combined workstation, keep the Journalist Workstation from
-            # attaching the Admin Workstation USB to sd-devices
-            with usb_autoattach_paused(installed_product):
-                import_admin_config()
+            if args.option is Config.ANY_TAILS_CONFIG:
+                validate_config(CONFIG_PATH, Product.ADMIN)
+                # On a combined workstation, keep the Journalist Workstation from
+                # attaching the Admin Workstation USB to sd-devices
+                with usb_autoattach_paused(installed_product):
+                    import_admin_config()
+            elif args.option is Config.SUBMISSION_KEY_PUB:
+                with usb_autoattach_paused(installed_product):
+                    import_submission_key()
     else:
         sys.exit(0)

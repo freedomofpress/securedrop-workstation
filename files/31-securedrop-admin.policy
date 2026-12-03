@@ -8,3 +8,6 @@
 # sd-admin: copy/paste to and from sd-admin-vault
 qubes.ClipboardPaste    *           sd-admin sd-admin-vault allow
 qubes.ClipboardPaste    *           sd-admin-vault sd-admin allow
+
+# sd-admin: read a file the user picks in sd-admin-usb (e.g. the Submission Key)
+securedrop.SelectFileGetContents *  sd-admin @default allow target=sd-admin-usb

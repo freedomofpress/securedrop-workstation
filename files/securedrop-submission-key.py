@@ -16,7 +16,8 @@ from qubesadmin.exc import QubesException
 from qubesadmin.vm import QubesVM
 
 from securedrop_manage.products import get_installed_product
-from securedrop_manage.tails_import import get_submission_key_fingerprint
+from securedrop_manage.submission_key import IMPORT_SERVICE, KEY_EXISTS_EXIT_CODE
+from securedrop_manage.tails_import import SD_ADMIN_VM
 
 # XDG_CONFIG_HOME is not set in 4.3 Qubes - set it manually
 DOM0_CONFIG_DIR = Path.home() / ".config/securedrop-manage"
@@ -24,12 +25,8 @@ DOM0_SEC_KEY_PATH = DOM0_CONFIG_DIR / "sd-journalist.sec"
 DOM0_PUB_KEY_PATH = DOM0_CONFIG_DIR / "sd-journalist.pub"
 DOM0_CONFIG_PATH = DOM0_CONFIG_DIR / "config.json"
 
-# Configurations in 'sd-admin' qube or for exporting via USB
-SD_ADMIN_VM = "sd-admin"
-SD_ADMIN_CONFIG_PATH = "~/.config/securedrop-admin"
-SD_ADMIN_PUB_KEY_FILE_NAME = "SecureDrop.asc"
-SD_ADMIN_PUB_KEY_PATH = f"{SD_ADMIN_CONFIG_PATH}/{SD_ADMIN_PUB_KEY_FILE_NAME}"
-SD_ADMIN_SITE_SPECIFIC_PATH = f"{SD_ADMIN_CONFIG_PATH}/site-specific"
+# For exporting via USB
+PUB_KEY_FILE_NAME = "SecureDrop.asc"
 
 # ANSI color codes
 BOLD = "\033[1m"
@@ -170,37 +167,30 @@ def copy_file_to_qube(
 
 
 def export_submission_pub_key_to_admin(args: argparse.Namespace) -> None:
-    print("Updating public key in sd-admin qube...")
+    print(f"Updating public key in {SD_ADMIN_VM} qube...")
     try:
-        sd_admin_qube = qubesadmin.Qubes().domains["sd-admin"]
-    except QubesException:
+        sd_admin_qube = qubesadmin.Qubes().domains[SD_ADMIN_VM]
+    except KeyError:
         raise SubmissionKeyException(
-            "'sd-admin' qube not found! "
+            f"'{SD_ADMIN_VM}' qube not found! "
             "You need to run `securedrop-manage apply --target admin` first."
         )
 
-    copy_file_to_qube(
-        local_path=DOM0_PUB_KEY_PATH,
-        target_qube=sd_admin_qube,
-        target_path=SD_ADMIN_PUB_KEY_PATH,
-        overwrite=args.overwrite,
+    # sd-admin validates the key, saves it and configures securedrop-admin to use it.
+    # Only the service's exit code is used, so nothing from sd-admin is read into dom0
+    service = f"{IMPORT_SERVICE}+overwrite" if args.overwrite else IMPORT_SERVICE
+    proc = sd_admin_qube.run_service(
+        service, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
     )
+    proc.communicate(DOM0_PUB_KEY_PATH.read_bytes())
+    if proc.returncode == KEY_EXISTS_EXIT_CODE:
+        raise SubmissionKeyException(
+            f"a submission key already exists in '{SD_ADMIN_VM}'. Use --overwrite to overwrite it."
+        )
+    if proc.returncode != 0:
+        raise SubmissionKeyException(f"Failed to export the public key to '{SD_ADMIN_VM}'")
 
-    print("Public key succesfully exported to 'sd-admin' qube!")
-
-    print(f"Updating site-specific settings in '{SD_ADMIN_SITE_SPECIFIC_PATH}'")
-    site_specific_changes = {
-        "securedrop_app_gpg_fingerprint": get_submission_key_fingerprint(DOM0_SEC_KEY_PATH),
-        "securedrop_app_gpg_public_key": SD_ADMIN_PUB_KEY_PATH,
-    }
-    try:
-        for key, value in site_specific_changes.items():
-            sd_admin_qube.run(
-                "securedrop-set-site-specific --file "
-                + f"{SD_ADMIN_SITE_SPECIFIC_PATH} {key} {value}",
-            )
-    except subprocess.CalledProcessError as e:
-        raise SubmissionKeyException("Failed to update site-specific configurations") from e
+    print(f"Public key succesfully exported to '{SD_ADMIN_VM}' qube!")
 
 
 def copy_pub_key_to_usb(vm: qubesadmin.vm.QubesVM, overwrite: bool) -> None:
@@ -225,7 +215,7 @@ def copy_pub_key_to_usb(vm: qubesadmin.vm.QubesVM, overwrite: bool) -> None:
         if input("Pick another folder? [Y/n] ").lower() == "n":
             raise SubmissionKeyException("export cancelled")
 
-    target_path = f"{directory}/{Path(SD_ADMIN_PUB_KEY_FILE_NAME).name}"
+    target_path = f"{directory}/{PUB_KEY_FILE_NAME}"
     copy_file_to_qube(
         local_path=DOM0_PUB_KEY_PATH,
         target_qube=vm,

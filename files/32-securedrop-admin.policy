@@ -8,6 +8,10 @@
 #
 # Mostly a mirror of 32-securedrop-journalist.policy.
 
+securedrop.SelectFileGetContents *  @anyvm @anyvm deny
+# Only called from dom0, which isn't subject to policy
+securedrop.ImportSubmissionPubKey * @anyvm @anyvm deny
+
 qubes.GpgImportKey      *           @anyvm @tag:sd-admin deny
 qubes.GpgImportKey      *           @tag:sd-admin @anyvm deny
 
