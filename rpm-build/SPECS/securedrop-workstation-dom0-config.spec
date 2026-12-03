@@ -281,9 +281,9 @@ fi
 # version we are upgrading from. The version conditional should
 # be bumped whenever there is some change in the release that
 # requires a full `sdw-admin --apply` run.
-%triggerun -- %{name} < 1.10.0
+%triggerun -- %{name} < 2.0.0
 mkdir -p /tmp/sdw-migrations
-touch /tmp/sdw-migrations/fedora-44-bump
+touch /tmp/sdw-migrations/admin-workstation
 
 %post -n securedrop-admin-dom0-config
 qubesctl top.enable admin_salt.sd-admin > /dev/null ||:
