@@ -16,19 +16,37 @@ ADMIN_CLIPBOARD_PAIRS = [
     ("sd-admin", "sd-admin-vault"),
 ]
 
+# Filecopy pairings (with a dom0 prompt) granted by 31-securedrop-admin.policy
+ADMIN_FILECOPY_PAIRS = [
+    ("sd-admin", "sd-admin-usb"),
+]
+
+# Edge colors emitted by qrexec-policy-graph for each resolved action
+POLICY_GRAPH_COLORS = {"allow": "red", "ask": "orange"}
+
 
 @functools.cache
 def qrexec_policy_graph(service: str) -> str:
-    cmd = ["qrexec-policy-graph", "--service", service]
+    # --include-ask is needed, otherwise "ask" routes are silently omitted
+    cmd = ["qrexec-policy-graph", "--include-ask", "--service", service]
     p = subprocess.run(cmd, capture_output=True, text=True, check=False)
     return p.stdout
 
 
-@pytest.mark.provisioning
-def policy_exists(source: str, target: str, service: str) -> bool:
+def policy_exists(source: str, target: str, service: str, action: str = "allow") -> bool:
+    """
+    Whether a qrexec call from source to target resolves to the given action
+    ("allow" or "ask").
+    """
     service_policy_graph = qrexec_policy_graph(service)
-    policy_str = f'"{source}" -> "{target}" [label="{service}"'
+    color = POLICY_GRAPH_COLORS[action]
+    policy_str = f'"{source}" -> "{target}" [label="{service}" color={color}]'
     return policy_str in service_policy_graph
+
+
+def route_exists(source: str, target: str, service: str) -> bool:
+    """Whether any route (allow or ask) exists from source to target"""
+    return any(policy_exists(source, target, service, action) for action in POLICY_GRAPH_COLORS)
 
 
 @pytest.mark.provisioning
@@ -86,12 +104,65 @@ def test_admin_clipboard_from_other_denied(all_vms: VMCollection) -> None:
         for vm in all_vms:
             if vm.name == admin_vm.name:
                 continue
+            elif vm.klass == "AdminVM":
+                # dom0 is allowed to paste via ask rule
+                continue
             for pair in ((admin_vm.name, vm.name), (vm.name, admin_vm.name)):
                 if pair in allowed:
                     continue
-                assert not policy_exists(
+                assert not route_exists(
                     pair[0], pair[1], "qubes.ClipboardPaste"
                 ), f"qubes.ClipboardPaste from {pair[0]} to {pair[1]} should be denied"
+
+
+@pytest.mark.provisioning
+@pytest.mark.parametrize(("first", "second"), ADMIN_FILECOPY_PAIRS)
+@needs_admin
+def test_admin_filecopy_asks(all_vms: VMCollection, first: str, second: str) -> None:
+    """
+    The admin needs to move secrets between sd-admin and the USB qube
+    (sd-admin-usb), in both directions. Every copy must be confirmed in dom0.
+    """
+    for vm in (first, second):
+        if vm not in all_vms:
+            pytest.skip(f"{vm} does not exist")
+
+    for source, target in ((first, second), (second, first)):
+        assert policy_exists(
+            source, target, "qubes.Filecopy", "ask"
+        ), f"qubes.Filecopy from {source} to {target} should ask"
+        assert not policy_exists(
+            source, target, "qubes.Filecopy", "allow"
+        ), f"qubes.Filecopy from {source} to {target} should not be allowed without asking"
+
+
+@pytest.mark.provisioning
+@needs_admin
+def test_admin_filecopy_from_other_denied(all_vms: VMCollection) -> None:
+    """
+    File copying to and from admin qubes is otherwise denied, even for
+    qubes that are themselves part of SecureDrop Workstation.
+    """
+
+    allowed = {
+        pair
+        for first, second in ADMIN_FILECOPY_PAIRS
+        for pair in ((first, second), (second, first))
+    }
+    admin_vms = [vm for vm in all_vms if "sd-admin" in vm.tags]
+    if not admin_vms:
+        pytest.skip("no sd-admin-tagged qubes exist")
+
+    for admin_vm in admin_vms:
+        for vm in all_vms:
+            if vm.name == admin_vm.name:
+                continue
+            for pair in ((admin_vm.name, vm.name), (vm.name, admin_vm.name)):
+                if pair in allowed:
+                    continue
+                assert not route_exists(
+                    pair[0], pair[1], "qubes.Filecopy"
+                ), f"qubes.Filecopy from {pair[0]} to {pair[1]} should be denied"
 
 
 @pytest.mark.provisioning
@@ -117,7 +188,7 @@ def test_sdlog_from_admin_sdw_to_sdlog_rejected(admin_tagged_vms: list[QubesVM])
     with the grant applying to all SDW VMs via `@tag:sd-journalist`.
     """
     for vm in admin_tagged_vms:
-        assert not policy_exists(
+        assert not route_exists(
             vm.name, "sd-log", "securedrop.Log"
         ), f"Not expecting logs from {vm} to sd-log"
 
@@ -138,7 +209,7 @@ def test_sdlog_from_other_to_sdlog_denied(
     for vm in non_sd_workstation_vms:
         if vm.name == "sd-log":
             continue
-        assert not policy_exists(
+        assert not route_exists(
             vm.name, "sd-log", "securedrop.Log"
         ), f"Found unexpected policy for non-SDW {vm.name} to sd-log"
 
@@ -154,20 +225,20 @@ def test_sdproxy_from_sdapp_to_sdproxy_allowed() -> None:
 @pytest.mark.provisioning
 @needs_journalist
 def test_sdproxy_from_other_to_sdproxy_denied() -> None:
-    assert not policy_exists("sys-net", "sd-proxy", "securedrop.Proxy")
-    assert not policy_exists("sys-firewall", "sd-proxy", "securedrop.Proxy")
+    assert not route_exists("sys-net", "sd-proxy", "securedrop.Proxy")
+    assert not route_exists("sys-firewall", "sd-proxy", "securedrop.Proxy")
 
 
 # qubes.Gpg, qubes.GpgImportKey, and qubes.Gpg2 from anything else to sd-gpg should be denied
 @pytest.mark.provisioning
 @needs_journalist
 def test_qubesgpg_from_other_to_sdgpg_denied() -> None:
-    assert not policy_exists("sys-net", "sd-gpg", "qubes.Gpg")
-    assert not policy_exists("sys-firewall", "sd-gpg", "qubes.Gpg")
-    assert not policy_exists("sys-net", "sd-gpg", "qubes.GpgImportKey")
-    assert not policy_exists("sys-firewall", "sd-gpg", "qubes.GpgImportKey")
-    assert not policy_exists("sys-net", "sd-gpg", "qubes.Gpg2")
-    assert not policy_exists("sys-firewall", "sd-gpg", "qubes.Gpg2")
+    assert not route_exists("sys-net", "sd-gpg", "qubes.Gpg")
+    assert not route_exists("sys-firewall", "sd-gpg", "qubes.Gpg")
+    assert not route_exists("sys-net", "sd-gpg", "qubes.GpgImportKey")
+    assert not route_exists("sys-firewall", "sd-gpg", "qubes.GpgImportKey")
+    assert not route_exists("sys-net", "sd-gpg", "qubes.Gpg2")
+    assert not route_exists("sys-firewall", "sd-gpg", "qubes.Gpg2")
 
 
 @pytest.mark.provisioning
@@ -175,11 +246,10 @@ def test_policy_from_sdgpg_to_dom0_allowed(sdw_tagged_vms: list[QubesVM], qubes_
     """Securedrop.GetSecretKeys only allowed in: sd-gpg -> dom0"""
 
     for qube in sdw_tagged_vms:
-        allowed = policy_exists(qube.name, "dom0", "securedrop.GetSecretKeys")
         if qube.name == "sd-gpg":
-            assert allowed
+            assert policy_exists(qube.name, "dom0", "securedrop.GetSecretKeys")
         else:
-            assert not allowed
+            assert not route_exists(qube.name, "dom0", "securedrop.GetSecretKeys")
 
 
 @pytest.mark.provisioning

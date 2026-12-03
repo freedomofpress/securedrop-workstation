@@ -8,3 +8,7 @@
 # sd-admin: copy/paste to and from sd-admin-vault
 qubes.ClipboardPaste    *           sd-admin sd-admin-vault allow
 qubes.ClipboardPaste    *           sd-admin-vault sd-admin allow
+
+# Enable secrets copying until we have #2029
+qubes.Filecopy          *           sd-admin        @default    ask target=sd-admin-usb
+qubes.Filecopy          *           sd-admin-usb    @default    ask target=sd-admin
