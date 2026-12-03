@@ -1,5 +1,5 @@
 Name:           securedrop-workstation-dom0-config
-Version:        1.10.0~rc1
+Version:        2.0.0~rc1
 Release:        1%{?dist}
 Summary:        SecureDrop Workstation
 
@@ -281,9 +281,9 @@ fi
 # version we are upgrading from. The version conditional should
 # be bumped whenever there is some change in the release that
 # requires a full `sdw-admin --apply` run.
-%triggerun -- %{name} < 1.10.0
+%triggerun -- %{name} < 2.0.0
 mkdir -p /tmp/sdw-migrations
-touch /tmp/sdw-migrations/fedora-44-bump
+touch /tmp/sdw-migrations/admin-workstation
 
 %post -n securedrop-admin-dom0-config
 qubesctl top.enable admin_salt.sd-admin > /dev/null ||:
@@ -305,7 +305,7 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
-* Wed Dec 02 2026 SecureDrop Team <securedrop@freedom.press> - 1.10.0~rc1-1
+* Thu Dec 03 2026 SecureDrop Team <securedrop@freedom.press> - 2.0.0~rc1-1
 - See changelog.md
 
 * Tue Dec 01 2026 SecureDrop Team <securedrop@freedom.press> - 1.9.2

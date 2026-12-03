@@ -1,5 +1,71 @@
 # changelog
 
+## 2.0.0
+
+This release introduces the SecureDrop Admin Workstation, which fully replaces
+all the needs for the equivalent Tails Drive. They can be installed separately
+or installed on the same system under certain circumstances. Please refer to the
+documentation for full details.
+
+* Admin Workstation:
+  * Persist tor data and home in `sd-admin` (#1909)
+  * Add `sd-admin-vault` with KeePassXC for administrator secrets (#1884)
+  * In `sd-admin-vault` persist only data only in ~/Persistent (#1968)
+  * Add RPC policies for Admin Workstation (#1851)
+  * Add `sd-admin-usb` for USB operations, including creating Export Devices with GNOME Disks (#1966)
+  * Base `sd-admin` template on `debian-13-minimal` with grsec kernel (#1849)
+  * Install admin packages in admin template (#1852, #1882)
+  * Provision with `securedrop-manage apply [--target admin]` (#1899)
+  * Validate with `securedrop-manage validate [--target admin]` (#1898)
+  * Import configuration and KeePassXC database from a Tails Admin Workstation USB with
+    `securedrop-manage import --from tails --target admin` (#1897, #1985, #1997)
+  * Add admin applications to the Qubes menu (as favorites) (#1929, #1978, #1979, #1986, #2012)
+  * Allow provisioning Journalist and Admin Workstations independently on the same computer, sharing the `sys-*` qube setup (#1888, #1972)
+
+* Journalist Workstation:
+  * Add `sd-journalist-vault` for journalist secrets instead of the general-purpose `vault` (#1960)
+  * Rename `sd-workstation` tag to `sd-journalist` where appropriate and limit `securedrop.Log` to journalist qubes (#2010)
+  * Remove leftover Debian 12 (Bookworm) templates (#1926)
+  * Add `securedrop-submission-key generate` to create the Submission Key in dom0 (#1886, #1954)
+  * Add `securedrop-submission-key export` to export the public key to a USB drive or `sd-admin` (#1946)
+  * Store `config.json` and `sd-journalist.sec` in `~/.config/securedrop-manage/` so they are included in Qubes backups (existing files are moved automatically) (#1861)
+
+* Common:
+  * Rename `sdw-admin` to `securedrop-manage`, with legacy commands still available (#1879)
+  * Drop `--` from `--apply`, `--validate`, `--uninstall`; Rename `--configure` to `import --from tails` subcommands; Add `--target journalist|admin|all`. (#1918, #1984, #1959, #1961)
+  * Update all templates tagged `sd-updater`, including newsroom-created templates (#1857)
+  * Move the updater, launcher, notifier and login prompt to `securedrop-dom0-manager` (#1863, #1923, #1925, #1927, #1933)
+  * Create way to check for installed workstation products (#1866, #1940)
+  * Make updater not launch Inbox at end in certain cases (#1893)
+  * Make `uninstall` work for both workstation products (#1870, #1885)
+  * Do not stage the Submission Private Key in the Salt tree by @poorniamlu210-max (#2016, #2026)
+
+* Internal and development:
+  * Drop PyQt5 support (#1892)
+  * Remove Salt files on RPM uninstall and drop `clean-salt` (#1873)
+  * Add ADR for updater migrations (#1834)
+  * Add ADR that discusses Debian 13 upgrade issues and fixes (#1848)
+  * Add ADRs on shared `sys-*` qubes and separate admin/journalist vaults (#1890, #1891)
+  * Run `rpmlint` against built RPMs (#1824)
+  * Remove obsolete `sdlog.conf` (#1869)
+  * Remove reference to obsolete `sd-dom0-crontab.sls` (#1889)
+  * Remove unused apt-prod and apt-test signing keys from Salt (#1859)
+  * Add `make dev-all` and `make staging-all` targets (#1943)
+  * Add `--admin` support to `try-client-pr` and rename it to `try-pr` (#1896)
+  * `local-yum-server`: warn when VM dependencies are missing (#1844)
+  * Reorganize tests and implement coherent skip markers (#1917)
+  * Add tests for the Admin Workstation (#1981, #1998, #2000, #2002, #2003, #2005)
+  * Add OpenQA admin variant (#1895)
+  * Add tests for Tails import (#1877, #1948), LUKS export (#1935) and USB auto-attachment (#1988)
+  * Add sdw-admin tests (#1839)
+  * Template upgrade unit tests (#1754)
+  * Wait for preloaded disposables to reset after switching default_dispVM (#1939)
+  * Disable parallel tests in CI (#1845)
+  * Show qube names in test failures (#1975)
+  * Make the JUnit XML report ASCII-only (#1976)
+  * Minor test improvements and fixture renames (#1838, #1876, #1913, #2018)
+  * Bump certifi from 2026.7.22 to 2026.10.18 (#1969)
+
 ## 1.9.2
 
 * Update to Fedora 44
