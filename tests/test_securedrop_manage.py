@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import os
 import re
@@ -437,15 +438,30 @@ def fake_qubes(tmp_path: Path, mocker: Any, monkeypatch: pytest.MonkeyPatch) -> 
     sd_admin.parent.mkdir(parents=True)
     usb_persistent = tmp_path / "TailsData/Persistent"
     usb_persistent.mkdir()
-    vault_kdbx = tmp_path / "sd-admin-vault/Persistent/admin.kdbx"
-    vault_kdbx_template = tmp_path / "sd-admin-vault/securedrop-keepassx.kdbx"
-    vault_kdbx_template.parent.mkdir()
-    vault_kdbx_template.write_text("blank template\n")
+    # sd-admin-vault and sd-journalist-vault, each with its blank template
+    kdbx_vaults = {}
+    for attribute in ("ADMIN_KEEPASSXC_VAULT", "JOURNALIST_KEEPASSXC_VAULT"):
+        vault = getattr(tails_import, attribute)
+        template = tmp_path / vault.vm / "template.kdbx"
+        template.parent.mkdir()
+        template.write_text(f"blank {vault.vm} template\n")
+        kdbx_vaults[vault.vm] = dataclasses.replace(
+            vault,
+            path=str(tmp_path / vault.vm / "Persistent" / Path(vault.path).name),
+            template=str(template),
+        )
+        mocker.patch.object(tails_import, attribute, kdbx_vaults[vault.vm])
+    vault_kdbx = Path(kdbx_vaults[tails_import.SD_ADMIN_VAULT_VM].path)
+    vault_kdbx_template = Path(kdbx_vaults[tails_import.SD_ADMIN_VAULT_VM].template)
+    journalist_kdbx = Path(kdbx_vaults[tails_import.SD_JOURNALIST_VAULT_VM].path)
     mocker.patch.object(tails_import, "TAILS_PERSISTENT_PATH", usb_persistent)
     mocker.patch.object(tails_import, "TAILS_KEEPASSXC_PATH", usb_persistent / "Passwords.kdbx")
     mocker.patch.object(tails_import, "TAILS_GIT_CHECKOUT_PATH", usb_persistent / "securedrop")
-    mocker.patch.object(tails_import, "SD_ADMIN_VAULT_KEEPASSXC_PATH", str(vault_kdbx))
-    mocker.patch.object(tails_import, "SD_ADMIN_VAULT_KEEPASSXC_TEMPLATE", str(vault_kdbx_template))
+    mocker.patch.object(
+        tails_import,
+        "TAILS_GIT_SITE_SPECIFIC",
+        usb_persistent / "securedrop/install_files/ansible-base/group_vars/all/site-specific",
+    )
     mocker.patch.object(tails_import, "TAILS_ADMIN_CONFIG_PATH", usb)
     mocker.patch.object(tails_import, "TAILS_SSH_PATH", usb_ssh)
     mocker.patch.object(tails_import, "SD_ADMIN_CONFIG_PATH", str(sd_admin))
@@ -454,6 +470,7 @@ def fake_qubes(tmp_path: Path, mocker: Any, monkeypatch: pytest.MonkeyPatch) -> 
     mocker.patch.object(tails_import, "Qubes").return_value.domains = [
         tails_import.SD_ADMIN_VM,
         tails_import.SD_ADMIN_VAULT_VM,
+        tails_import.SD_JOURNALIST_VAULT_VM,
         "vault",
     ]
     return {
@@ -467,6 +484,7 @@ def fake_qubes(tmp_path: Path, mocker: Any, monkeypatch: pytest.MonkeyPatch) -> 
         "usb_persistent": usb_persistent,
         "vault_kdbx": vault_kdbx,
         "vault_kdbx_template": vault_kdbx_template,
+        "journalist_kdbx": journalist_kdbx,
     }
 
 
@@ -613,7 +631,7 @@ class TestImportAdminConfig:
             assert fake_qubes["staging"].exists()
             raise KeyboardInterrupt
 
-        mocker.patch.object(tails_import, "_pipe_admin_file", side_effect=pipe_file)
+        mocker.patch.object(tails_import, "_pipe_vault_file", side_effect=pipe_file)
 
         with pytest.raises(KeyboardInterrupt):
             tails_import.copy_admin_config()
@@ -862,6 +880,14 @@ class TestApply:
 
 
 class TestImportKeePassXCDatabase:
+    @pytest.fixture(params=["sd-admin-vault", "sd-journalist-vault"])
+    def vault(
+        self, request: pytest.FixtureRequest, fake_qubes: dict[str, Path]
+    ) -> tails_import.KeePassXCVault:
+        """Each vault qube a database can be imported into, as set up by fake_qubes"""
+        vaults = (tails_import.ADMIN_KEEPASSXC_VAULT, tails_import.JOURNALIST_KEEPASSXC_VAULT)
+        return next(vault for vault in vaults if vault.vm == request.param)
+
     def test_finds_documented_location_first(self, fake_qubes: dict[str, Path]) -> None:
         persistent = fake_qubes["usb_persistent"]
         (persistent / "Archive").mkdir()
@@ -888,110 +914,140 @@ class TestImportKeePassXCDatabase:
             tails_import.find_keepassxc_databases()
 
     @pytest.mark.parametrize(("response", "chosen"), [("y", True), ("n", False), ("", False)])
-    def test_prompt_single(self, mocker: Any, response: str, chosen: bool) -> None:
-        mocker.patch("builtins.input", return_value=response)
+    def test_prompt_single(
+        self, mocker: Any, response: str, chosen: bool, vault: tails_import.KeePassXCVault
+    ) -> None:
+        prompt = mocker.patch("builtins.input", return_value=response)
         path = Path("/Persistent/Passwords.kdbx")
 
-        assert tails_import._prompt_choose_keepassxc_database([path]) == (path if chosen else None)
+        expected = path if chosen else None
+        assert tails_import._prompt_choose_keepassxc_database([path], vault) == expected
+        assert f"{vault.vm}:{vault.path}" in prompt.call_args.args[0]
 
     @pytest.mark.parametrize(
         ("response", "index"), [("1", 0), ("2", 1), ("", None), ("3", None), ("x", None)]
     )
-    def test_prompt_multiple(self, mocker: Any, response: str, index: int | None) -> None:
+    def test_prompt_multiple(
+        self, mocker: Any, response: str, index: int | None, vault: tails_import.KeePassXCVault
+    ) -> None:
         mocker.patch("builtins.input", return_value=response)
         paths = [Path("/Persistent/Passwords.kdbx"), Path("/Persistent/old.kdbx")]
 
         expected = None if index is None else paths[index]
-        assert tails_import._prompt_choose_keepassxc_database(paths) == expected
+        assert tails_import._prompt_choose_keepassxc_database(paths, vault) == expected
 
-    def test_copies_database(self, fake_qubes: dict[str, Path]) -> None:
+    def test_copies_database(
+        self,
+        fake_qubes: dict[str, Path],
+        vault: tails_import.KeePassXCVault,
+    ) -> None:
         source = fake_qubes["usb_persistent"] / "Passwords.kdbx"
         source.write_text("secrets\n")
 
-        assert tails_import.copy_keepassxc_database(source)
+        assert tails_import.copy_keepassxc_database(source, vault)
 
-        vault_kdbx = fake_qubes["vault_kdbx"]
+        vault_kdbx = Path(vault.path)
         assert vault_kdbx.read_text() == "secrets\n"
         assert vault_kdbx.stat().st_mode & 0o777 == 0o600
         assert vault_kdbx.parent.stat().st_mode & 0o777 == 0o700
-        assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == ["admin.kdbx"]
+        assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == [vault_kdbx.name]
 
     def test_replaces_blank_template_without_asking(
-        self, fake_qubes: dict[str, Path], mocker: Any
+        self,
+        fake_qubes: dict[str, Path],
+        vault: tails_import.KeePassXCVault,
+        mocker: Any,
     ) -> None:
         source = fake_qubes["usb_persistent"] / "Passwords.kdbx"
         source.write_text("secrets\n")
-        vault_kdbx = fake_qubes["vault_kdbx"]
+        vault_kdbx = Path(vault.path)
         vault_kdbx.parent.mkdir()
-        vault_kdbx.write_text(fake_qubes["vault_kdbx_template"].read_text())
+        vault_kdbx.write_text(Path(vault.template).read_text())
         prompt = mocker.patch("builtins.input")
 
-        assert tails_import.copy_keepassxc_database(source)
+        assert tails_import.copy_keepassxc_database(source, vault)
 
         prompt.assert_not_called()
         assert vault_kdbx.read_text() == "secrets\n"
-        assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == ["admin.kdbx"]
+        assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == [vault_kdbx.name]
 
     def test_keeps_existing_database_unless_confirmed(
-        self, fake_qubes: dict[str, Path], mocker: Any
+        self,
+        fake_qubes: dict[str, Path],
+        vault: tails_import.KeePassXCVault,
+        mocker: Any,
     ) -> None:
         source = fake_qubes["usb_persistent"] / "Passwords.kdbx"
         source.write_text("secrets\n")
-        vault_kdbx = fake_qubes["vault_kdbx"]
+        vault_kdbx = Path(vault.path)
         vault_kdbx.parent.mkdir()
         vault_kdbx.write_text("existing\n")
         mocker.patch("builtins.input", return_value="n")
 
-        assert not tails_import.copy_keepassxc_database(source)
+        assert not tails_import.copy_keepassxc_database(source, vault)
 
         assert vault_kdbx.read_text() == "existing\n"
-        assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == ["admin.kdbx"]
+        assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == [vault_kdbx.name]
 
     def test_replaces_existing_database_if_confirmed(
-        self, fake_qubes: dict[str, Path], mocker: Any
+        self,
+        fake_qubes: dict[str, Path],
+        vault: tails_import.KeePassXCVault,
+        mocker: Any,
     ) -> None:
         source = fake_qubes["usb_persistent"] / "Passwords.kdbx"
         source.write_text("secrets\n")
-        vault_kdbx = fake_qubes["vault_kdbx"]
+        vault_kdbx = Path(vault.path)
         vault_kdbx.parent.mkdir()
         vault_kdbx.write_text("existing\n")
         mocker.patch("builtins.input", return_value="y")
 
-        assert tails_import.copy_keepassxc_database(source)
+        assert tails_import.copy_keepassxc_database(source, vault)
 
         assert vault_kdbx.read_text() == "secrets\n"
-        assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == ["admin.kdbx"]
+        assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == [vault_kdbx.name]
 
     def test_failed_transfer_leaves_existing_database(
-        self, fake_qubes: dict[str, Path], mocker: Any
+        self,
+        fake_qubes: dict[str, Path],
+        vault: tails_import.KeePassXCVault,
+        mocker: Any,
     ) -> None:
-        vault_kdbx = fake_qubes["vault_kdbx"]
+        vault_kdbx = Path(vault.path)
         vault_kdbx.parent.mkdir()
         vault_kdbx.write_text("existing\n")
         mocker.patch("builtins.input", return_value="y")
 
         with pytest.raises(manage.ManageException, match="Error copying"):
-            tails_import.copy_keepassxc_database(fake_qubes["usb_persistent"] / "missing.kdbx")
+            tails_import.copy_keepassxc_database(
+                fake_qubes["usb_persistent"] / "missing.kdbx", vault
+            )
 
         assert vault_kdbx.read_text() == "existing\n"
-        assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == ["admin.kdbx"]
+        assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == [vault_kdbx.name]
 
-    def test_skips_without_sd_admin_vault(self, fake_qubes: dict[str, Path], mocker: Any) -> None:
+    def test_skips_without_vault_qube(
+        self, fake_qubes: dict[str, Path], mocker: Any, vault: tails_import.KeePassXCVault
+    ) -> None:
         mocker.patch.object(tails_import, "Qubes").return_value.domains = [
             tails_import.SD_ADMIN_VM,
             "vault",
         ]
         (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
 
-        assert not tails_import.import_keepassxc_database()
-        assert not fake_qubes["vault_kdbx"].exists()
+        assert not tails_import.import_keepassxc_database(vault)
+        assert not Path(vault.path).exists()
 
     def test_skips_without_database(
-        self, fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
+        self,
+        fake_qubes: dict[str, Path],
+        mocker: Any,
+        capsys: pytest.CaptureFixture[str],
+        vault: tails_import.KeePassXCVault,
     ) -> None:
         prompt = mocker.patch("builtins.input")
 
-        assert not tails_import.import_keepassxc_database()
+        assert not tails_import.import_keepassxc_database(vault)
 
         prompt.assert_not_called()
         assert "No KeePassXC database found" in capsys.readouterr().out
@@ -1025,6 +1081,173 @@ class TestImportKeePassXCDatabase:
         out = capsys.readouterr().out
         assert "KeePassXC database was not imported" in out
         assert "Admin Workstation configuration imported" in out
+
+    def test_admin_import_leaves_journalist_vault_alone(
+        self, fake_qubes: dict[str, Path], mocker: Any
+    ) -> None:
+        _start_vault_is_skipped(mocker)
+        (fake_qubes["usb"] / "site-specific").write_text("app_hostname: app\n")
+        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
+        mocker.patch("builtins.input", return_value="y")
+
+        tails_import.import_admin_config()
+
+        assert not fake_qubes["journalist_kdbx"].exists()
+
+
+class TestImportJournalistKeePassXCDatabase:
+    def test_imports_into_sd_journalist_vault(
+        self, fake_qubes: dict[str, Path], mocker: Any
+    ) -> None:
+        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
+        mocker.patch("builtins.input", return_value="y")
+
+        assert tails_import.import_journalist_keepassxc_database()
+
+        assert fake_qubes["journalist_kdbx"].read_text() == "secrets\n"
+        assert not fake_qubes["vault_kdbx"].exists()
+
+    def test_skips_before_provisioning(
+        self, fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        mocker.patch.object(tails_import, "Qubes").return_value.domains = ["vault"]
+        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
+        prompt = mocker.patch("builtins.input")
+
+        assert not tails_import.import_journalist_keepassxc_database()
+
+        prompt.assert_not_called()
+        assert not fake_qubes["journalist_kdbx"].exists()
+        assert "securedrop-manage import --from tails again" in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        "site_specific",
+        [
+            "securedrop-admin/site-specific",
+            "Persistent/securedrop/install_files/ansible-base/group_vars/all/site-specific",
+        ],
+        ids=["package", "git"],
+    )
+    def test_skips_admin_workstation_usb(
+        self, fake_qubes: dict[str, Path], mocker: Any, site_specific: str
+    ) -> None:
+        site_specific_path = fake_qubes["usb"].parent / site_specific
+        site_specific_path.parent.mkdir(parents=True, exist_ok=True)
+        site_specific_path.write_text("app_hostname: app\n")
+        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("admin secrets\n")
+        prompt = mocker.patch("builtins.input")
+
+        assert not tails_import.import_journalist_keepassxc_database()
+
+        prompt.assert_not_called()
+        assert not fake_qubes["journalist_kdbx"].exists()
+
+    def test_survives_database_failure(
+        self, fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        mocker.patch.object(
+            tails_import, "find_keepassxc_databases", side_effect=manage.ManageException("boom")
+        )
+
+        assert not tails_import.import_journalist_keepassxc_database()
+
+        assert "KeePassXC database was not imported" in capsys.readouterr().out
+
+    def test_journalist_config_import_includes_database(
+        self, fake_qubes: dict[str, Path], mocker: Any, tmp_path: Path
+    ) -> None:
+        _start_vault_is_skipped(mocker)
+        config_path = tmp_path / "securedrop-manage"
+        config_path.mkdir()
+        (config_path / tails_import.SUBMISSION_KEY_FILENAME).write_text("key\n")
+        mocker.patch.object(tails_import, "CONFIG_PATH", config_path)
+        mocker.patch.object(tails_import, "get_submission_key_fingerprint", return_value="F" * 40)
+        mocker.patch.object(
+            tails_import,
+            "validate_config",
+            side_effect=[manage.ManageException("no config"), None],
+        )
+        mocker.patch.object(
+            tails_import, "import_journalist_interface_config", return_value=("addr", "token")
+        )
+        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
+        mocker.patch("builtins.input", return_value="y")
+
+        tails_import.import_journalist_config()
+
+        assert (config_path / tails_import.CONFIG_FILENAME).exists()
+        assert fake_qubes["journalist_kdbx"].read_text() == "secrets\n"
+
+    def _valid_journalist_config(self, mocker: Any) -> Any:
+        mocker.patch.object(tails_import, "validate_config")
+        _start_vault_is_skipped(mocker)
+        return mocker.patch.object(tails_import, "_import_new_journalist_config")
+
+    def test_valid_journalist_config_still_imports_database(
+        self, fake_qubes: dict[str, Path], mocker: Any
+    ) -> None:
+        import_new_config = self._valid_journalist_config(mocker)
+        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
+        mocker.patch("builtins.input", return_value="y")
+
+        tails_import.import_journalist_config()
+
+        import_new_config.assert_not_called()
+        assert fake_qubes["journalist_kdbx"].read_text() == "secrets\n"
+
+    @pytest.mark.parametrize("responses", [["n"], ["y", "n"]], ids=["declines-import", "not-ready"])
+    def test_valid_journalist_config_can_skip_database(
+        self, fake_qubes: dict[str, Path], mocker: Any, responses: list[str]
+    ) -> None:
+        self._valid_journalist_config(mocker)
+        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
+        mocker.patch("builtins.input", side_effect=responses)
+
+        tails_import.import_journalist_config()
+
+        assert not fake_qubes["journalist_kdbx"].exists()
+
+    def test_valid_journalist_config_skips_database_before_provisioning(
+        self, fake_qubes: dict[str, Path], mocker: Any
+    ) -> None:
+        self._valid_journalist_config(mocker)
+        mocker.patch.object(tails_import, "Qubes").return_value.domains = ["vault"]
+        prompt = mocker.patch("builtins.input")
+
+        tails_import.import_journalist_config()
+
+        prompt.assert_not_called()
+
+    def test_cancelled_journalist_config_import_skips_database(
+        self, fake_qubes: dict[str, Path], mocker: Any
+    ) -> None:
+        mocker.patch.object(
+            tails_import, "validate_config", side_effect=manage.ManageException("no config")
+        )
+        mocker.patch.object(tails_import, "_import_new_journalist_config", return_value=False)
+        import_database = mocker.patch.object(tails_import, "import_journalist_keepassxc_database")
+
+        tails_import.import_journalist_config()
+
+        import_database.assert_not_called()
+
+
+class TestImportFromTailsJournalist:
+    @pytest.fixture(autouse=True)
+    def _journalist_installed(self, mocker: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        mocker.patch.object(manage.os, "geteuid", return_value=1000)
+        mocker.patch.object(manage, "get_installed_product", return_value=manage.Product.JOURNALIST)
+        mocker.patch.object(manage, "move_legacy_config")
+        monkeypatch.setattr("sys.argv", ["securedrop-manage", "import", "--from", "tails"])
+
+    def test_calls_import_journalist_config(self, mocker: Any) -> None:
+        validate_config = mocker.patch.object(manage, "validate_config")
+        import_config = mocker.patch.object(manage, "import_journalist_config")
+
+        manage.main()
+
+        import_config.assert_called_once_with()
+        validate_config.assert_not_called()
 
 
 @pytest.mark.parametrize(
