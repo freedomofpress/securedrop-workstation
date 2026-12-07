@@ -17,6 +17,7 @@ from qubesadmin.vm import QubesVM
 
 from securedrop_manage.products import get_installed_product
 from securedrop_manage.tails_import import get_submission_key_fingerprint
+from securedrop_manage.usb import usb_autoattach_paused
 
 # XDG_CONFIG_HOME is not set in 4.3 Qubes - set it manually
 DOM0_CONFIG_DIR = Path.home() / ".config/securedrop-manage"
@@ -256,15 +257,14 @@ def copy_pub_key_to_usb(vm: qubesadmin.vm.QubesVM, overwrite: bool) -> None:
 def export_submission_pub_key_to_usb(args: argparse.Namespace) -> None:
     app = qubesadmin.Qubes()
     try:
-        sd_devices = app.domains["sd-devices"]
+        vault = app.domains["vault"]
     except QubesException:
-        raise SubmissionKeyException("'sd-devices' qube not found!")
+        raise SubmissionKeyException("'vault' qube not found!")
 
-    # USB drives are automatically attached to sd-devices
-    input("Please insert the USB drive and press Enter...")
-    copy_pub_key_to_usb(sd_devices, args.overwrite)
-
-    print("You can now remove the USB drive.")
+    with usb_autoattach_paused(get_installed_product()):
+        input('Please insert the USB drive, attach it to the "vault" qube and press Enter...')
+        copy_pub_key_to_usb(vault, args.overwrite)
+        print("You can now remove the USB drive.")
 
 
 def export_submission_pub_key(args: argparse.Namespace) -> None:
