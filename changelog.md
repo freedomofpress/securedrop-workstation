@@ -1,6 +1,6 @@
 # changelog
 
-## 2.0.0
+## 2.0.0-rc1
 
 This release introduces the SecureDrop Admin Workstation, which fully replaces
 all the needs for the equivalent Tails Drive. They can be installed separately
@@ -12,7 +12,7 @@ documentation for full details.
   * Add `sd-admin-vault` with KeePassXC for administrator secrets (#1884)
   * In `sd-admin-vault` persist only data only in ~/Persistent (#1968)
   * Add RPC policies for Admin Workstation (#1851)
-  * Add `sd-admin-usb` for USB operations, including creating Export Devices with GNOME Disks (#1966)
+  * Add `sd-admin-usb` for USB operations, including creating Export Devices with GNOME Disks (#1966, #2030)
   * Base `sd-admin` template on `debian-13-minimal` with grsec kernel (#1849)
   * Install admin packages in admin template (#1852, #1882)
   * Provision with `securedrop-manage apply [--target admin]` (#1899)
