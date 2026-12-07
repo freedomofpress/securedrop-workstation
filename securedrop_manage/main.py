@@ -31,7 +31,10 @@ from securedrop_manage import (
     ManageException,
 )
 from securedrop_manage.products import Product, get_installed_product
-from securedrop_manage.tails_import import import_admin_config, import_journalist_config
+from securedrop_manage.tails_import import (
+    import_admin_config,
+    import_journalist_config,
+)
 from securedrop_manage.usb import usb_autoattach_paused
 from securedrop_manage.validate import AdminConfigValidator, validate_config
 
@@ -672,11 +675,7 @@ def main() -> None:  # noqa: PLR0912
                 "Make sure you have the USB with the submission key and an\n"
                 "Admin Workstation or Journalist Workstation USB drive accessible.\n\n\n"
             )
-            try:
-                validate_config(CONFIG_PATH, Product.JOURNALIST)
-                print("Valid configuration found, configuration complete")
-            except ManageException:
-                import_journalist_config()
+            import_journalist_config()
         if args.product.contains_admin:
             validate_config(CONFIG_PATH, Product.ADMIN)
             # On a combined workstation, keep the Journalist Workstation from
