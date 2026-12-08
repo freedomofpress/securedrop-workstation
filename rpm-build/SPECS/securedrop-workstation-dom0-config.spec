@@ -48,6 +48,7 @@ configuration over time.
 %package -n securedrop-admin-dom0-config
 Summary:        SecureDrop Admin
 Requires:       qubes-mgmt-salt-dom0-virtual-machines
+Requires:       grub2-xen-pvh
 Requires:       securedrop-dom0-manager = %{version}-%{release}
 %description -n securedrop-admin-dom0-config
 This package contains VM configuration files for the Qubes-based
