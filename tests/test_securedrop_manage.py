@@ -1026,17 +1026,26 @@ class TestImportKeePassXCDatabase:
         assert vault_kdbx.read_text() == "existing\n"
         assert sorted(p.name for p in vault_kdbx.parent.iterdir()) == [vault_kdbx.name]
 
-    def test_skips_without_vault_qube(
-        self, fake_qubes: dict[str, Path], mocker: Any, vault: tails_import.KeePassXCVault
+    def test_reports_missing_vault_qube(
+        self,
+        fake_qubes: dict[str, Path],
+        mocker: Any,
+        capsys: pytest.CaptureFixture[str],
+        vault: tails_import.KeePassXCVault,
     ) -> None:
         mocker.patch.object(tails_import, "Qubes").return_value.domains = [
             tails_import.SD_ADMIN_VM,
             "vault",
         ]
-        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
 
-        assert not tails_import.import_keepassxc_database(vault)
-        assert not Path(vault.path).exists()
+        assert not tails_import._vault_exists(vault)
+
+        out = capsys.readouterr().out
+        assert f"provision the {vault.workstation}" in out
+        assert "securedrop-manage import --from tails again" in out
+
+    def test_vault_qube_exists(self, fake_qubes: dict[str, Path], vault: Any) -> None:
+        assert tails_import._vault_exists(vault)
 
     def test_skips_without_database(
         self,
@@ -1094,6 +1103,26 @@ class TestImportKeePassXCDatabase:
 
         assert not fake_qubes["journalist_kdbx"].exists()
 
+    def test_admin_import_without_admin_vault(
+        self, fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _start_vault_is_skipped(mocker)
+        mocker.patch.object(tails_import, "Qubes").return_value.domains = [
+            tails_import.SD_ADMIN_VM,
+            "vault",
+        ]
+        (fake_qubes["usb"] / "site-specific").write_text("app_hostname: app\n")
+        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
+        mocker.patch("builtins.input", return_value="y")
+
+        tails_import.import_admin_config()
+
+        assert (fake_qubes["sd_admin"] / "site-specific").exists()
+        assert not fake_qubes["vault_kdbx"].exists()
+        out = capsys.readouterr().out
+        assert f"{tails_import.SD_ADMIN_VAULT_VM} does not exist yet" in out
+        assert "Admin Workstation configuration imported" in out
+
 
 class TestImportJournalistKeePassXCDatabase:
     def test_imports_into_sd_journalist_vault(
@@ -1105,16 +1134,21 @@ class TestImportJournalistKeePassXCDatabase:
         assert tails_import.import_journalist_keepassxc_database()
 
         assert fake_qubes["journalist_kdbx"].read_text() == "secrets\n"
+        assert fake_qubes["journalist_kdbx"].name == "journalist.kdbx"
         assert not fake_qubes["vault_kdbx"].exists()
 
-    def test_skips_before_provisioning(
+    def test_new_config_skips_database_before_provisioning(
         self, fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        mocker.patch.object(
+            tails_import, "validate_config", side_effect=manage.ManageException("no config")
+        )
+        mocker.patch.object(tails_import, "_import_new_journalist_config", return_value=True)
         mocker.patch.object(tails_import, "Qubes").return_value.domains = ["vault"]
         (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
         prompt = mocker.patch("builtins.input")
 
-        assert not tails_import.import_journalist_keepassxc_database()
+        tails_import.import_journalist_config()
 
         prompt.assert_not_called()
         assert not fake_qubes["journalist_kdbx"].exists()
@@ -1208,7 +1242,7 @@ class TestImportJournalistKeePassXCDatabase:
         assert not fake_qubes["journalist_kdbx"].exists()
 
     def test_valid_journalist_config_skips_database_before_provisioning(
-        self, fake_qubes: dict[str, Path], mocker: Any
+        self, fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
     ) -> None:
         self._valid_journalist_config(mocker)
         mocker.patch.object(tails_import, "Qubes").return_value.domains = ["vault"]
@@ -1217,6 +1251,7 @@ class TestImportJournalistKeePassXCDatabase:
         tails_import.import_journalist_config()
 
         prompt.assert_not_called()
+        assert "securedrop-manage import --from tails again" in capsys.readouterr().out
 
     def test_cancelled_journalist_config_import_skips_database(
         self, fake_qubes: dict[str, Path], mocker: Any

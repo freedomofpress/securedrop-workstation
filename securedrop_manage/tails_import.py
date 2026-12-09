@@ -38,12 +38,8 @@ SD_ADMIN_STAGING_PATH = "/home/user/.securedrop-admin-import"
 SET_SITE_SPECIFIC = "securedrop-set-site-specific"
 
 SD_ADMIN_VAULT_VM = "sd-admin-vault"
-SD_ADMIN_VAULT_KEEPASSXC_PATH = "/home/user/Persistent/admin.kdbx"
-SD_ADMIN_VAULT_KEEPASSXC_TEMPLATE = "/usr/share/securedrop-admin/keepassxc/securedrop-keepassx.kdbx"
-
 SD_JOURNALIST_VAULT_VM = "sd-journalist-vault"
-SD_JOURNALIST_VAULT_KEEPASSXC_PATH = "/home/user/Persistent/Passwords.kdbx"
-SD_JOURNALIST_VAULT_KEEPASSXC_TEMPLATE = "/usr/share/securedrop/templates/journalist.kdbx"
+VAULT_PERSISTENT_PATH = "/home/user/Persistent"
 
 DEFAULT_SD_APP_GB = 10
 DEFAULT_SD_LOG_GB = 5
@@ -67,14 +63,14 @@ class KeePassXCVault:
 
 ADMIN_KEEPASSXC_VAULT = KeePassXCVault(
     vm=SD_ADMIN_VAULT_VM,
-    path=SD_ADMIN_VAULT_KEEPASSXC_PATH,
-    template=SD_ADMIN_VAULT_KEEPASSXC_TEMPLATE,
+    path=f"{VAULT_PERSISTENT_PATH}/admin.kdbx",
+    template="/usr/share/securedrop-admin/keepassxc/securedrop-keepassx.kdbx",
     workstation="Admin Workstation",
 )
 JOURNALIST_KEEPASSXC_VAULT = KeePassXCVault(
     vm=SD_JOURNALIST_VAULT_VM,
-    path=SD_JOURNALIST_VAULT_KEEPASSXC_PATH,
-    template=SD_JOURNALIST_VAULT_KEEPASSXC_TEMPLATE,
+    path=f"{VAULT_PERSISTENT_PATH}/journalist.kdbx",
+    template="/usr/share/securedrop/templates/journalist.kdbx",
     workstation="Journalist Workstation",
 )
 
@@ -243,56 +239,79 @@ def import_journalist_config() -> None:
     Journalist Interface details unless a valid configuration already exists, then imports
     the KeePassXC database into sd-journalist-vault.
     """
+    vault = JOURNALIST_KEEPASSXC_VAULT
     try:
         validate_config(CONFIG_PATH, Product.JOURNALIST)
     except ManageException:
         if not _import_new_journalist_config():
             return
+        if _vault_exists(vault):
+            import_journalist_keepassxc_database()
     else:
         print("Valid configuration found, configuration complete")
-        if not _prompt_attach_journalist_usb():
+        if not _vault_exists(vault):
             return
-
-    if import_journalist_keepassxc_database():
-        print(
-            f"KeePassXC database imported into {JOURNALIST_KEEPASSXC_VAULT.vm} at "
-            f"{JOURNALIST_KEEPASSXC_VAULT.path}.\n"
+        response = input(
+            f"Import a KeePassXC database from a Journalist Workstation USB into {vault.vm} (y/N)? "
         )
+        if response.lower() != "y" or not _prompt_attach_usb("Journalist Workstation USB"):
+            return
+        import_journalist_keepassxc_database()
     print("Please detach and disconnect the USB drive.\n\n")
+
+
+def _vault_exists(vault: KeePassXCVault) -> bool:
+    """
+    Whether the vault qube to import a KeePassXC database into exists, telling the user how
+    to import the database later if it doesn't
+    """
+    if vault.vm in Qubes().domains:
+        return True
+    print(
+        f"{vault.vm} does not exist yet, so the KeePassXC database on the USB was not\n"
+        f"imported. To import it, provision the {vault.workstation}, then run\n"
+        "securedrop-manage import --from tails again."
+    )
+    return False
+
+
+def _prompt_attach_usb(usb: str) -> bool:
+    """
+    Starts vault VM + prompts user to attach and unlock Tails USB.
+    """
+    subprocess.Popen(
+        ["qvm-start", "vault", "--skip-if-running"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    print(
+        f"Ensure that the {usb} is connected.\n\n"
+        "1. Attach the USB to the vault VM\n"
+        "2. Open File Manager in the vault VM\n"
+        "3. Select the USB drive in the left sidebar of the file manager.\n"
+        "It should be listed under Devices as 'N GB Encrypted'.\n"
+        "Enter the correct passphrase when prompted.\n\n"
+        "Note: you may see an error 'Failed to open directory TailsData'.\n"
+        "This can safely be ignored and the import can still proceed.\n\n"
+    )
+    response = input("Are you ready to proceed (y/N)? ")
+    if response.lower() != "y":
+        print("Exiting.")
+        return False
+    return True
 
 
 def _import_new_journalist_config() -> bool:
     """
-    Imports the submission key and Journalist Interface details from Tails USBs and writes
-    the Journalist Workstation configuration. Returns whether the configuration was written.
+    Imports the submission key and JI details from Tails USBs + writes workstation config.
     """
     key_file = CONFIG_PATH / SUBMISSION_KEY_FILENAME
     if key_file.exists():
         submission_key_fingerprint = get_submission_key_fingerprint(key_file)
         print("Found submission key file, proceeding")
     else:
-        subprocess.Popen(
-            [
-                "qvm-start",
-                "vault",
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        print(
-            "Preparing to import SecureDrop submission key from USB...\n\n\n"
-            "Ensure that USB containing submission key is connected.\n\n"
-            "1. Attach the USB to the vault VM\n"
-            "2. Open File Manager in the vault VM\n"
-            "3. Select the USB drive in the left sidebar of the file manager.\n"
-            "It should be listed under Devices as 'N GB Encrypted'.\n"
-            "Enter the correct passphrase when prompted.\n\n"
-            "Note: you may see an error 'Failed to open directory TailsData'.\n"
-            "This can safely be ignored and the import can still proceed.\n\n"
-        )
-        response = input("Are you ready to proceed (y/N)? ")
-        if response.lower() != "y":
-            print("Exiting.")
+        print("Preparing to import SecureDrop submission key from USB...\n\n")
+        if not _prompt_attach_usb("USB containing the submission key"):
             return False
         print("Importing submission key...")
         submission_key_fingerprint = import_submission_key()
@@ -301,23 +320,8 @@ def _import_new_journalist_config() -> bool:
             "Please detach and disconnect the USB containing the submission key\n\n"
         )
 
-    subprocess.Popen(
-        ["qvm-start", "vault", "--skip-if-running"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    print(
-        "Importing Journalist Interface details...\n\n\n"
-        "Ensure that Admin Workstation or Journalist Workstation USB is connected.\n\n"
-        "1. Attach the USB to the vault VM\n"
-        "2. Open Thunar File Manager in the vault VM\n"
-        "3. Select the USB drive in the left sidebar of the file manager.\n"
-        "It should be listed under Devices as 'N GB Encrypted'.\n"
-        "Enter the correct passphrase when prompted.\n\n"
-    )
-    response = input("Are you ready to proceed (y/N)? ")
-    if response.lower() != "y":
-        print("Exiting.")
+    print("Importing Journalist Interface details...\n\n")
+    if not _prompt_attach_usb("Journalist Workstation USB"):
         return False
     try:
         ji_addr, ji_auth_token = import_journalist_interface_config()
@@ -352,41 +356,6 @@ def _import_new_journalist_config() -> bool:
     print("Validating configuration...")
     validate_config(CONFIG_PATH, Product.JOURNALIST)
     print("Validation successful!")
-    return True
-
-
-def _prompt_attach_journalist_usb() -> bool:
-    """
-    For an already-configured Journalist Workstation: offers to import the KeePassXC database
-    and has the journalist attach their Journalist Workstation USB to vault. Returns whether
-    to proceed with the import.
-    """
-    vault = JOURNALIST_KEEPASSXC_VAULT
-    if vault.vm not in Qubes().domains:
-        return False
-    response = input(
-        f"Import a KeePassXC database from a Journalist Workstation USB into {vault.vm} (y/N)? "
-    )
-    if response.lower() != "y":
-        return False
-
-    subprocess.Popen(
-        ["qvm-start", "vault", "--skip-if-running"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    print(
-        "Ensure that the Journalist Workstation USB is connected.\n\n"
-        "1. Attach the USB to the vault VM\n"
-        "2. Open File Manager in the vault VM\n"
-        "3. Select the USB drive in the left sidebar of the file manager.\n"
-        "It should be listed under Devices as 'N GB Encrypted'.\n"
-        "Enter the correct passphrase when prompted.\n\n"
-    )
-    response = input("Are you ready to proceed (y/N)? ")
-    if response.lower() != "y":
-        print("Exiting.")
-        return False
     return True
 
 
@@ -573,13 +542,10 @@ def copy_keepassxc_database(source: Path, vault: KeePassXCVault) -> bool:
 
 def import_keepassxc_database(vault: KeePassXCVault) -> bool:
     """
-    Import a KeePassXC database from the Tails USB in vault into the given vault qube.
-    Returns whether a database was imported.
+    Import a KeePassXC database from the Tails USB in vault into the given vault qube,
+    which must exist. Returns whether a database was imported.
     """
     try:
-        if vault.vm not in Qubes().domains:
-            print(f"{vault.vm} does not exist. Provision the {vault.workstation} first.")
-            return False
         candidates = find_keepassxc_databases()
         if not candidates:
             print(f"No KeePassXC database found in {TAILS_PERSISTENT_PATH}; skipping.")
@@ -613,23 +579,19 @@ def _is_admin_workstation_usb() -> bool:
 def import_journalist_keepassxc_database() -> bool:
     """
     Imports the KeePassXC database from the Journalist Workstation Tails USB in vault into
-    sd-journalist-vault. Returns whether a database was imported.
+    sd-journalist-vault, which must exist. Returns whether a database was imported.
     """
     vault = JOURNALIST_KEEPASSXC_VAULT
-    if vault.vm not in Qubes().domains:
-        print(
-            f"{vault.vm} does not exist yet, so the KeePassXC database on the USB was not\n"
-            "imported. To import it, provision the Journalist Workstation, then run\n"
-            "securedrop-manage import --from tails again."
-        )
-        return False
     if _is_admin_workstation_usb():
         print(
             "This is an Admin Workstation USB, so its KeePassXC database was not imported\n"
             f"into {vault.vm}. Attach a Journalist Workstation USB to import its database."
         )
         return False
-    return import_keepassxc_database(vault)
+    if not import_keepassxc_database(vault):
+        return False
+    print(f"KeePassXC database imported into {vault.vm} at {vault.path}.\n")
+    return True
 
 
 def import_admin_config() -> None:
@@ -654,25 +616,8 @@ def import_admin_config() -> None:
             print("Exiting.")
             return
 
-    subprocess.Popen(
-        ["qvm-start", "vault", "--skip-if-running"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    print(
-        "Preparing to import Admin Workstation configuration from USB...\n\n\n"
-        "Ensure that the Admin Workstation USB is connected.\n\n"
-        "1. Attach the USB to the vault VM\n"
-        "2. Open File Manager in the vault VM\n"
-        "3. Select the USB drive in the left sidebar of the file manager.\n"
-        "It should be listed under Devices as 'N GB Encrypted'.\n"
-        "Enter the correct passphrase when prompted.\n\n"
-        "Note: you may see an error 'Failed to open directory TailsData'.\n"
-        "This can safely be ignored and the import can still proceed.\n\n"
-    )
-    response = input("Are you ready to proceed (y/N)? ")
-    if response.lower() != "y":
-        print("Exiting.")
+    print("Preparing to import Admin Workstation configuration from USB...\n\n")
+    if not _prompt_attach_usb("Admin Workstation USB"):
         return
 
     print("Importing Admin Workstation configuration...")
@@ -700,7 +645,9 @@ def import_admin_config() -> None:
     print(f"Copying configuration to {SD_ADMIN_VM}...")
     files = copy_admin_config()
 
-    keepassxc_imported = import_keepassxc_database(ADMIN_KEEPASSXC_VAULT)
+    keepassxc_imported = _vault_exists(ADMIN_KEEPASSXC_VAULT) and import_keepassxc_database(
+        ADMIN_KEEPASSXC_VAULT
+    )
 
     print(
         f"Admin Workstation configuration imported into {SD_ADMIN_VM}:\n"
