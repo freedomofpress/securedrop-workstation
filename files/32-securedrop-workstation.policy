@@ -3,7 +3,7 @@
 # This file is provisioned by securedrop-workstation-dom0-config.
 # Do not modify this file!
 #
-# Until 1.10.0, the catch-all denies lived in this file and were keyed on
+# Until 2.0.0, the catch-all denies lived in this file and were keyed on
 # @tag:sd-workstation. They now live in 32-securedrop-journalist.policy and are
 # keyed on @tag:sd-journalist, which existing VMs only receive once the
 # post-upgrade Salt run reaches them. Shipping this file at the same path means
