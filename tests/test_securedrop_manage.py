@@ -880,13 +880,12 @@ class TestApply:
 
 
 class TestImportKeePassXCDatabase:
-    @pytest.fixture(params=["sd-admin-vault", "sd-journalist-vault"])
+    @pytest.fixture(params=["ADMIN_KEEPASSXC_VAULT", "JOURNALIST_KEEPASSXC_VAULT"])
     def vault(
-        self, request: pytest.FixtureRequest, fake_qubes: dict[str, Path]
+        self, request: pytest.FixtureRequest, fake_qubes: dict[str, Path], mocker: Any
     ) -> tails_import.KeePassXCVault:
         """Each vault qube a database can be imported into, as set up by fake_qubes"""
-        vaults = (tails_import.ADMIN_KEEPASSXC_VAULT, tails_import.JOURNALIST_KEEPASSXC_VAULT)
-        return next(vault for vault in vaults if vault.vm == request.param)
+        return getattr(tails_import, request.param)
 
     def test_finds_documented_location_first(self, fake_qubes: dict[str, Path]) -> None:
         persistent = fake_qubes["usb_persistent"]
