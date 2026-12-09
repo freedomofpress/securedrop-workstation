@@ -44,7 +44,7 @@ def test_sd_admin_usb_package_installed(qube: QubeWrapper) -> None:
     assert qube.package_is_installed("gnome-disk-utility")
 
 
-def test_sd_admin_usb_config(qube: QubeWrapper, shared_config_environment: str) -> None:
+def test_sd_admin_usb_config(qube: QubeWrapper) -> None:
     """
     Confirm that qvm-prefs match expectations for sd-admin-usb VM.
     """
@@ -55,12 +55,12 @@ def test_sd_admin_usb_config(qube: QubeWrapper, shared_config_environment: str) 
     assert vm_type == "DispVM"
     assert SD_TAG in vm.tags
     assert ADMIN_TAG in vm.tags
+
     # VM will be marked "internal" only in prod context.
-    if shared_config_environment == "prod":
-        assert vm.features.get("internal") == "1"
+    assert vm.features.get("internal", "") == ""
 
 
-def test_sd_admin_usb_dvm_config() -> None:
+def test_sd_admin_usb_dvm_config(shared_config_environment: str) -> None:
     """
     Confirm that qvm-prefs match expectations for the sd-admin-usb's DispVM template
     """
@@ -70,6 +70,12 @@ def test_sd_admin_usb_dvm_config() -> None:
     assert SD_TAG in dvm_qube.tags
     assert ADMIN_TAG in dvm_qube.tags
     assert dvm_qube.template_for_dispvms
+
+    # VM will be marked "internal" only in prod context.
+    if shared_config_environment == "prod":
+        assert dvm_qube.features.get("internal") == "1"
+    else:
+        assert dvm_qube.features.get("internal", "") == ""
 
 
 def test_usb_attach_arbitrary_device_denied(qube: QubeWrapper) -> None:
