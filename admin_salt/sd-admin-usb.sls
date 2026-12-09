@@ -70,6 +70,8 @@ sd-admin-usb:
         - menu-items: >-
             org.gnome.Nautilus.desktop
             org.gnome.DiskUtility.desktop
+        # Explicitly list to override its disp template
+        - internal: ""
     - tags:
       - add:
         - sd-workstation
