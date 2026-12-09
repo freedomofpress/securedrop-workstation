@@ -672,8 +672,8 @@ def main() -> None:  # noqa: PLR0912
         if args.product.contains_journalist:
             print(
                 "Preparing to import SecureDrop Workstation configuration...\n\n"
-                "Make sure you have the USB with the submission key and an\n"
-                "Admin Workstation or Journalist Workstation USB drive accessible.\n\n\n"
+                "Make sure you have the USB with the submission key and the\n"
+                "Journalist Workstation USB drive accessible.\n\n\n"
             )
             import_journalist_config()
         if args.product.contains_admin:
