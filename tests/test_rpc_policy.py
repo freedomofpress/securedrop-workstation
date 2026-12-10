@@ -56,6 +56,9 @@ def test_policy_files_exist() -> None:
     assert os.path.exists("/etc/qubes/policy.d/31-securedrop-journalist.policy")
     assert os.path.exists("/etc/qubes/policy.d/32-securedrop-journalist.policy")
     assert os.path.exists("/etc/qubes/policy.d/36-securedrop-journalist.policy")
+    # Transitional denies for VMs not yet retagged with sd-journalist
+    assert os.path.exists("/etc/qubes/policy.d/32-securedrop-workstation.policy")
+    assert os.path.exists("/etc/qubes/policy.d/36-securedrop-workstation.policy")
 
 
 @pytest.mark.provisioning
