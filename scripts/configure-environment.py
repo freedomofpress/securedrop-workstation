@@ -73,15 +73,11 @@ def apply_config(config_path: str) -> None:
     config_source = Path(config_path).parent
 
     user_config_dir = USER_CONFIG_DIR
-    salt_config_dir = Path("/srv/salt/securedrop_salt")
-
     user_config_dir.mkdir(parents=True, exist_ok=True)
 
-    for file in ["config.json", "sd-journalist.sec"]:
+    for file, mode in [("config.json", "ugo+r"), ("sd-journalist.sec", "600")]:
         subprocess.run(["cp", "-v", config_source / file, user_config_dir], check=True)
-        subprocess.run(["chmod", "ugo+r", user_config_dir / file], check=True)
-        subprocess.run(["sudo", "cp", "-v", config_source / file, salt_config_dir], check=True)
-        subprocess.run(["sudo", "chmod", "ugo+r", salt_config_dir / file], check=True)
+        subprocess.run(["chmod", mode, user_config_dir / file], check=True)
 
 
 def configure_admin(environment: str) -> None:
