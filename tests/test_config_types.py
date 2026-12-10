@@ -22,7 +22,9 @@ from typing import Any
 import pytest
 
 from securedrop_manage.config_types import (
+    DEFAULT_SD_ADMIN_GB,
     AdminConfig,
+    AdminVmSizes,
     HidservConfig,
     JournalistConfig,
     ValidationError,
@@ -155,6 +157,38 @@ def test_parse_rejects_bool_as_sd_log() -> None:
         JournalistConfig.parse(raw)
 
 
+def _parse_one_vmsize(key: str, value: Any) -> int:
+    """Parse a single vmsize through whichever config type owns `key`"""
+    if key == "sd_admin":
+        return AdminConfig.parse({"environment": "prod", "vmsizes": {key: value}}).vmsizes.sd_admin
+    raw = _load("testconfig.json")
+    raw["vmsizes"][key] = value
+    return getattr(JournalistConfig.parse(raw).vmsizes, key)
+
+
+@pytest.mark.parametrize("key", ["sd_app", "sd_log", "sd_admin"])
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("10", "must be an integer value."),
+        (10.0, "must be an integer value."),
+        (True, "must be an integer value."),
+        (None, "must be an integer value."),
+    ],
+)
+def test_vmsize_rules_shared(key: str, value: Any, expected: str) -> None:
+    """All three vmsizes go through the same validation"""
+    vm_name = key.replace("_", "-")
+    with pytest.raises(ValidationError, match=re.escape(f"{vm_name} {expected}")):
+        _parse_one_vmsize(key, value)
+
+
+@pytest.mark.parametrize("key", ["sd_app", "sd_log", "sd_admin"])
+def test_vmsize_accepts_positive_int(key: str) -> None:
+    assert _parse_one_vmsize(key, 1) == 1
+    assert _parse_one_vmsize(key, 123) == 123
+
+
 # --- Frozen / immutability invariant ----------------------------------------
 
 
@@ -203,9 +237,25 @@ def test_vmsizes_parse_rejects_non_dict() -> None:
 
 
 def test_admin_parse_good_config() -> None:
-    assert AdminConfig.parse(_load("testconfig.json")).environment == "prod"
+    cfg = AdminConfig.parse(_load("testconfig.json"))
+    assert cfg.environment == "prod"
+    # journalist vmsizes are ignored; sd_admin falls back to the default
+    assert cfg.vmsizes.sd_admin == DEFAULT_SD_ADMIN_GB == 10
     # Only "environment" is required
-    assert AdminConfig.parse({"environment": "dev"}).environment == "dev"
+    cfg = AdminConfig.parse({"environment": "dev"})
+    assert cfg.environment == "dev"
+    assert cfg.vmsizes == AdminVmSizes(sd_admin=10)
+
+
+def test_admin_parse_custom_sd_admin_size() -> None:
+    raw = _load("testconfig.json")
+    raw["vmsizes"]["sd_admin"] = 25
+    assert AdminConfig.parse(raw).vmsizes.sd_admin == 25
+
+
+def test_admin_parse_rejects_non_dict_vmsizes() -> None:
+    with pytest.raises(ValidationError, match=re.escape("'vmsizes' must be a JSON object")):
+        AdminConfig.parse({"environment": "prod", "vmsizes": [10]})
 
 
 @pytest.mark.parametrize(

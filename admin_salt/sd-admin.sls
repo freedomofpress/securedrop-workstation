@@ -9,6 +9,8 @@
 # direct connections to the hardware firewall, as well as configure Torified access.
 ##
 
+{% import_json "admin_salt/config.json" as d %}
+
 include:
   - admin_salt.sd-admin-template
 
@@ -73,9 +75,10 @@ sd-admin-dom0-menu:
           qubes-backup.desktop
       - menu-initial-page: favorites_page
 
+# The private volume size can optionally be set in config.json
 sd-admin-private-volume-size:
   cmd.run:
     - name: >
-        qvm-volume resize sd-admin:private 10GiB
+        qvm-volume resize sd-admin:private {{ d.vmsizes.sd_admin }}GiB
     - require:
       - qvm: sd-admin
