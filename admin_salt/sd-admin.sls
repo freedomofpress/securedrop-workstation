@@ -72,3 +72,10 @@ sd-admin-dom0-menu:
           press.freedom.SecureDropDom0Terminal.desktop
           qubes-backup.desktop
       - menu-initial-page: favorites_page
+
+sd-admin-private-volume-size:
+  cmd.run:
+    - name: >
+        qvm-volume resize sd-admin:private 10GiB
+    - require:
+      - qvm: sd-admin
