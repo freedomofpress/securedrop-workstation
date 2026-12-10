@@ -20,7 +20,7 @@ from enum import Enum
 from typing import IO, Any, TypeGuard
 
 from sdw_util import Util
-from securedrop_manage.products import get_installed_product
+from securedrop_manage.products import get_installed_product, get_provisioned_product
 
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 DEFAULT_HOME = ".securedrop_updater"
@@ -493,7 +493,10 @@ def apply_dom0_state() -> UpdateStatus:
     ensure it is environment-specific.
     """
     sdlog.info("Applying dom0 state")
-    cmd = ["sudo", "qubesctl", "--show-output", "state.highstate"]
+
+    product = get_provisioned_product()
+
+    cmd = ["sudo", "qubesctl", "--show-output", "state.top", product.top]
     cmd_for_log = " ".join(cmd)
     try:
         output = subprocess.check_output(cmd)
