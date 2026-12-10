@@ -8,10 +8,16 @@ other dom0-only dependencies.
 from enum import Enum
 from pathlib import Path
 
+import qubesadmin
+
 PRODUCTS_PATH = Path("/usr/share/securedrop/products/")
 
 
 class NoProductInstalledError(Exception):
+    pass
+
+
+class NoProductProvisionedError(Exception):
     pass
 
 
@@ -61,6 +67,15 @@ class Product(Enum):
             case Product.ALL:
                 return "top.sls"  # Merges enabled top files (state.highstate equivalent)
 
+    @property
+    def is_provisioned(self) -> bool:
+        """Detects if the product has been provisioned (i.e. do any of its VMs exist)"""
+        if self == Product.ALL:
+            # NOTE: partial provisioning reported as not provisioned
+            return Product.JOURNALIST.is_provisioned and Product.ADMIN.is_provisioned
+
+        return any([qube for qube in qubesadmin.Qubes().domains if self.value in qube.tags])
+
 
 def get_installed_product(products_path: Path = PRODUCTS_PATH) -> Product:
     journalist = (products_path / "journalist-workstation.json").is_file()
@@ -72,3 +87,19 @@ def get_installed_product(products_path: Path = PRODUCTS_PATH) -> Product:
     if admin:
         return Product.ADMIN
     raise NoProductInstalledError(f"No SecureDrop products are installed (checked {products_path})")
+
+
+def get_provisioned_product(products_path: Path = PRODUCTS_PATH) -> Product:
+    """
+    Get the actual product at is currently deployed (not just what's installed)
+    """
+    product = get_installed_product()
+    if product == Product.ALL and not product.is_provisioned:
+        # One of the subproducts is not provisioned
+        if Product.JOURNALIST.is_provisioned:
+            return Product.JOURNALIST
+        elif Product.ADMIN.is_provisioned:
+            return Product.ADMIN
+        raise NoProductProvisionedError("No product has been provisioned yet!")
+    else:
+        return product
