@@ -8,7 +8,7 @@ it is — the parser is the validator.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
 TOR_V3_HOSTNAME_REGEX = r"^[a-z2-7]{56}\.onion$"
@@ -56,6 +56,35 @@ class HidservConfig:
         return cls(hostname=hostname, key=key)
 
 
+DEFAULT_SD_ADMIN_GB = 10
+
+
+def _parse_vmsize(raw: dict[str, Any], key: str, default: int | None = None) -> int:
+    """
+    Parse one private volume size (in GiB) out of a 'vmsizes' object; shared by
+    every VM so they're all validated identically. If `default` is None, the
+    size is required; otherwise it's optional and falls back to `default`.
+    """
+    vm_name = key.replace("_", "-")
+    if key not in raw:
+        if default is None:
+            raise ValidationError(
+                f"Private volume size of {vm_name} must be defined in config.json"
+            )
+        return default
+    size = raw[key]
+    # `bool` is a subclass of `int`; reject it explicitly so True/False can't pose as 1/0.
+    if isinstance(size, bool) or not isinstance(size, int):
+        raise ValidationError(f"Private volume size of {vm_name} must be an integer value.")
+    return size
+
+
+def _parse_vmsizes_object(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise ValidationError("'vmsizes' must be a JSON object")
+    return raw
+
+
 @dataclass(frozen=True)
 class VmSizes:
     """Per-VM config for customizing private storage volumes"""
@@ -65,20 +94,8 @@ class VmSizes:
 
     @classmethod
     def parse(cls, raw: Any) -> "VmSizes":
-        if not isinstance(raw, dict):
-            raise ValidationError("'vmsizes' must be a JSON object")
-        if "sd_app" not in raw:
-            raise ValidationError("Private volume size of sd-app must be defined in config.json")
-        if "sd_log" not in raw:
-            raise ValidationError("Private volume size of sd-log must be defined in config.json")
-        sd_app = raw["sd_app"]
-        sd_log = raw["sd_log"]
-        # `bool` is a subclass of `int`; reject it explicitly so True/False can't pose as 1/0.
-        if isinstance(sd_app, bool) or not isinstance(sd_app, int):
-            raise ValidationError("Private volume size of sd-app must be an integer value.")
-        if isinstance(sd_log, bool) or not isinstance(sd_log, int):
-            raise ValidationError("Private volume size of sd-log must be an integer value.")
-        return cls(sd_app=sd_app, sd_log=sd_log)
+        raw = _parse_vmsizes_object(raw)
+        return cls(sd_app=_parse_vmsize(raw, "sd_app"), sd_log=_parse_vmsize(raw, "sd_log"))
 
 
 @dataclass(frozen=True)
@@ -115,13 +132,27 @@ class JournalistConfig:
 
 
 @dataclass(frozen=True)
+class AdminVmSizes:
+    """Per-VM config for customizing admin private storage volumes; all optional"""
+
+    sd_admin: int = DEFAULT_SD_ADMIN_GB
+
+    @classmethod
+    def parse(cls, raw: Any) -> "AdminVmSizes":
+        raw = _parse_vmsizes_object(raw)
+        return cls(sd_admin=_parse_vmsize(raw, "sd_admin", default=DEFAULT_SD_ADMIN_GB))
+
+
+@dataclass(frozen=True)
 class AdminConfig:
     """The subset of config.json used by the admin workstation"""
 
     environment: Environment
+    vmsizes: AdminVmSizes = field(default_factory=AdminVmSizes)
 
     @classmethod
     def parse(cls, raw: Any) -> "AdminConfig":
         if not isinstance(raw, dict):
             raise ValidationError("config.json must contain a JSON object at the top level")
-        return cls(environment=_parse_environment(raw))
+        vmsizes = AdminVmSizes.parse(raw["vmsizes"]) if "vmsizes" in raw else AdminVmSizes()
+        return cls(environment=_parse_environment(raw), vmsizes=vmsizes)

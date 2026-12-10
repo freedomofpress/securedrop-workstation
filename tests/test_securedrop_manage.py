@@ -314,6 +314,31 @@ class TestTemplateUpgradesAvailable:
         assert upgrade_handler.template_upgrades_skipped() == should_upgrades_be_skipped
 
 
+@pytest.mark.parametrize(
+    ("config", "expected_sd_admin"),
+    [
+        (None, 10),
+        ({"environment": "dev"}, 10),
+        ({"environment": "dev", "vmsizes": {"sd_app": 10, "sd_log": 5}}, 10),
+        ({"environment": "dev", "vmsizes": {"sd_admin": 42}}, 42),
+    ],
+)
+def test_copy_admin_config_vmsizes(
+    tmp_path: Path, mocker: Any, config: dict[str, Any] | None, expected_sd_admin: int
+) -> None:
+    """The admin Salt config.json always carries vmsizes.sd_admin, defaulting to 10"""
+    if config is not None:
+        (tmp_path / "config.json").write_text(json.dumps(config))
+    mocker.patch.object(manage, "CONFIG_PATH", tmp_path)
+    mocker.patch("securedrop_manage.validate.Qubes").return_value.domains = {}
+    run = mocker.patch("subprocess.run")
+
+    manage.copy_admin_config()
+
+    written = json.loads(run.call_args.kwargs["input"])
+    assert written["vmsizes"] == {"sd_admin": expected_sd_admin}
+
+
 def test_legacy_config_is_migrated(tmp_path: Path) -> None:
     CONFIG_PATH: Path = tmp_path / "new_config"
     LEGACY_CONFIG_PATH: Path = tmp_path / "old_config"
