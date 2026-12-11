@@ -557,33 +557,50 @@ def test_should_run_updater_invalid_status_value(mocked_write):
             assert Updater.should_launch_updater(TEST_INTERVAL) is True
 
 
+PROVISIONED_PRODUCT_TOPS = [
+    (Product.JOURNALIST, "securedrop_salt/sd-workstation.top"),
+    (Product.ADMIN, "admin_salt/sd-admin.top"),
+    (Product.ALL, "top.sls"),
+]
+
+
+@pytest.mark.parametrize(("product", "top"), PROVISIONED_PRODUCT_TOPS)
+@mock.patch("sdw_updater.Updater.get_provisioned_product")
 @mock.patch("subprocess.check_output", side_effect=[b""])
 @mock.patch("sdw_updater.Updater.sdlog.error")
 @mock.patch("sdw_updater.Updater.sdlog.info")
-def test_apply_dom0_state_success(mocked_info, mocked_error, mocked_subprocess):
-    Updater.apply_dom0_state()
+def test_apply_dom0_state_success(
+    mocked_info, mocked_error, mocked_subprocess, mocked_get_provisioned_product, product, top
+):
+    mocked_get_provisioned_product.return_value = product
+    assert Updater.apply_dom0_state() == UpdateStatus.UPDATES_OK
     log_call_list = [call("Applying dom0 state"), call("Dom0 state applied")]
     mocked_subprocess.assert_called_once_with(
-        ["sudo", "qubesctl", "--show-output", "state.highstate"]
+        ["sudo", "qubesctl", "--show-output", "state.top", top]
     )
     mocked_info.assert_has_calls(log_call_list)
     assert not mocked_error.called
 
 
+@pytest.mark.parametrize(("product", "top"), PROVISIONED_PRODUCT_TOPS)
+@mock.patch("sdw_updater.Updater.get_provisioned_product")
 @mock.patch(
     "subprocess.check_output",
     side_effect=[subprocess.CalledProcessError(1, cmd="check_output", output=b"")],
 )
 @mock.patch("sdw_updater.Updater.sdlog.error")
 @mock.patch("sdw_updater.Updater.sdlog.info")
-def test_apply_dom0_state_failure(mocked_info, mocked_error, mocked_subprocess):
-    Updater.apply_dom0_state()
+def test_apply_dom0_state_failure(
+    mocked_info, mocked_error, mocked_subprocess, mocked_get_provisioned_product, product, top
+):
+    mocked_get_provisioned_product.return_value = product
+    assert Updater.apply_dom0_state() == UpdateStatus.UPDATES_FAILED
     log_error_calls = [
         call("Failed to apply dom0 state. See updater-detail.log for details."),
         call("Command 'check_output' returned non-zero exit status 1."),
     ]
     mocked_subprocess.assert_called_once_with(
-        ["sudo", "qubesctl", "--show-output", "state.highstate"]
+        ["sudo", "qubesctl", "--show-output", "state.top", top]
     )
     mocked_info.assert_called_once_with("Applying dom0 state")
     mocked_error.assert_has_calls(log_error_calls)
@@ -661,10 +678,21 @@ def test_migration_not_required(mocked_info, mocked_listdir, mocked_exists):
     assert not mocked_info.called
 
 
+@pytest.mark.parametrize(
+    ("product", "target"),
+    [
+        (Product.JOURNALIST, "journalist"),
+        (Product.ADMIN, "admin"),
+        (Product.ALL, "all"),
+    ],
+)
+@mock.patch("sdw_updater.Updater.get_provisioned_product")
 @mock.patch("sdw_updater.Updater.sdlog.info")
 @mock.patch("subprocess.check_output", return_value=b"")
 @mock.patch("subprocess.check_call")
-def test_run_full_install(mocked_call, mocked_output, mocked_info):
+def test_run_full_install(
+    mocked_call, mocked_output, mocked_info, mocked_get_provisioned_product, product, target
+):
     """
     When a full migration is requested
       And the migration succeeds
@@ -673,10 +701,11 @@ def test_run_full_install(mocked_call, mocked_output, mocked_info):
     """
     # subprocess.check_call is mocked, so this directory should never be accessed
     # by the test.
+    mocked_get_provisioned_product.return_value = product
     MIGRATION_DIR = "/tmp/potato"
     with mock.patch("sdw_updater.Updater.MIGRATION_DIR", MIGRATION_DIR):
         result = Updater.run_full_install()
-    check_outputs = [call(["securedrop-manage", "apply", "--target", "all"])]
+    check_outputs = [call(["securedrop-manage", "apply", "--target", target])]
     check_calls = [call(["sudo", "rm", "-rf", MIGRATION_DIR])]
     assert mocked_output.call_count == 1
     assert mocked_call.call_count == 1
@@ -691,7 +720,8 @@ def test_run_full_install(mocked_call, mocked_output, mocked_info):
     side_effect=[subprocess.CalledProcessError(1, cmd="check_output", output=b"")],
 )
 @mock.patch("subprocess.check_call", return_value=0)
-def test_run_full_install_with_error(mocked_call, mocked_output, mocked_error):
+@mock.patch("sdw_updater.Updater.get_provisioned_product", return_value=Product.ALL)
+def test_run_full_install_with_error(mocked_product, mocked_call, mocked_output, mocked_error):
     """
     When a full migration is requested
       And the migration fails in any way
@@ -715,7 +745,8 @@ def test_run_full_install_with_error(mocked_call, mocked_output, mocked_error):
 @mock.patch(
     "subprocess.check_call", side_effect=[subprocess.CalledProcessError(1, cmd="check_call")]
 )
-def test_run_full_install_with_flag_error(mocked_call, mocked_output, mocked_error):
+@mock.patch("sdw_updater.Updater.get_provisioned_product", return_value=Product.ALL)
+def test_run_full_install_with_flag_error(mocked_product, mocked_call, mocked_output, mocked_error):
     """
     When a full migration is requested
       And the migration succeeds

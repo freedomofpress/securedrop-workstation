@@ -1,7 +1,7 @@
 """
 Detection of which SecureDrop products are installed in dom0.
 
-This module is shared with the updater, so it must not import qubesadmin or
+This module is shared with the updater, so it must not globally import qubesadmin or
 other dom0-only dependencies.
 """
 
@@ -12,6 +12,10 @@ PRODUCTS_PATH = Path("/usr/share/securedrop/products/")
 
 
 class NoProductInstalledError(Exception):
+    pass
+
+
+class NoProductProvisionedError(Exception):
     pass
 
 
@@ -61,6 +65,17 @@ class Product(Enum):
             case Product.ALL:
                 return "top.sls"  # Merges enabled top files (state.highstate equivalent)
 
+    @property
+    def is_provisioned(self) -> bool:
+        """Detects if the product has been provisioned (i.e. do any of its VMs exist)"""
+        import qubesadmin
+
+        if self == Product.ALL:
+            # NOTE: partial provisioning reported as not provisioned
+            return Product.JOURNALIST.is_provisioned and Product.ADMIN.is_provisioned
+
+        return any(self.tag in qube.tags for qube in qubesadmin.Qubes().domains)
+
 
 def get_installed_product(products_path: Path = PRODUCTS_PATH) -> Product:
     journalist = (products_path / "journalist-workstation.json").is_file()
@@ -72,3 +87,20 @@ def get_installed_product(products_path: Path = PRODUCTS_PATH) -> Product:
     if admin:
         return Product.ADMIN
     raise NoProductInstalledError(f"No SecureDrop products are installed (checked {products_path})")
+
+
+def get_provisioned_product(products_path: Path = PRODUCTS_PATH) -> Product:
+    """
+    Get the actual product at is currently deployed (not just what's installed)
+    """
+    product = get_installed_product(products_path)
+    if product.is_provisioned:
+        return product
+    elif product == Product.ALL:
+        # One of the subproducts is not provisioned
+        if Product.JOURNALIST.is_provisioned:
+            return Product.JOURNALIST
+        elif Product.ADMIN.is_provisioned:
+            return Product.ADMIN
+
+    raise NoProductProvisionedError("No product has been provisioned yet!")
