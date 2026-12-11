@@ -35,5 +35,6 @@ addFilter(r"desktopfile-without-binary /usr/share/applications/press\.freedom\.S
 addFilter(r"desktopfile-without-binary /usr/share/applications/press\.freedom\.SecureDropAdminFirewallBrowser.desktop sdw-updater")
 addFilter(r"desktopfile-without-binary /usr/share/applications/press\.freedom\.SecureDropAdminTerminal.desktop sdw-updater")
 addFilter(r"desktopfile-without-binary /usr/share/applications/press\.freedom\.SecureDropAdminFiles.desktop sdw-updater")
+addFilter(r"desktopfile-without-binary /usr/share/applications/press\.freedom\.SecureDropAdminUsbFiles.desktop sdw-updater")
 addFilter(r"desktopfile-without-binary /usr/share/applications/press\.freedom\.SecureDropAdminDisks.desktop sdw-updater")
 addFilter(r"desktopfile-without-binary /usr/share/applications/press\.freedom\.SecureDropDom0Terminal.desktop xfce4-terminal")
