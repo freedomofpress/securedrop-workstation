@@ -678,10 +678,21 @@ def test_migration_not_required(mocked_info, mocked_listdir, mocked_exists):
     assert not mocked_info.called
 
 
+@pytest.mark.parametrize(
+    ("product", "target"),
+    [
+        (Product.JOURNALIST, "journalist"),
+        (Product.ADMIN, "admin"),
+        (Product.ALL, "all"),
+    ],
+)
+@mock.patch("sdw_updater.Updater.get_provisioned_product")
 @mock.patch("sdw_updater.Updater.sdlog.info")
 @mock.patch("subprocess.check_output", return_value=b"")
 @mock.patch("subprocess.check_call")
-def test_run_full_install(mocked_call, mocked_output, mocked_info):
+def test_run_full_install(
+    mocked_call, mocked_output, mocked_info, mocked_get_provisioned_product, product, target
+):
     """
     When a full migration is requested
       And the migration succeeds
@@ -690,10 +701,11 @@ def test_run_full_install(mocked_call, mocked_output, mocked_info):
     """
     # subprocess.check_call is mocked, so this directory should never be accessed
     # by the test.
+    mocked_get_provisioned_product.return_value = product
     MIGRATION_DIR = "/tmp/potato"
     with mock.patch("sdw_updater.Updater.MIGRATION_DIR", MIGRATION_DIR):
         result = Updater.run_full_install()
-    check_outputs = [call(["securedrop-manage", "apply", "--target", "all"])]
+    check_outputs = [call(["securedrop-manage", "apply", "--target", target])]
     check_calls = [call(["sudo", "rm", "-rf", MIGRATION_DIR])]
     assert mocked_output.call_count == 1
     assert mocked_call.call_count == 1
@@ -708,7 +720,8 @@ def test_run_full_install(mocked_call, mocked_output, mocked_info):
     side_effect=[subprocess.CalledProcessError(1, cmd="check_output", output=b"")],
 )
 @mock.patch("subprocess.check_call", return_value=0)
-def test_run_full_install_with_error(mocked_call, mocked_output, mocked_error):
+@mock.patch("sdw_updater.Updater.get_provisioned_product", return_value=Product.ALL)
+def test_run_full_install_with_error(mocked_product, mocked_call, mocked_output, mocked_error):
     """
     When a full migration is requested
       And the migration fails in any way
@@ -732,7 +745,8 @@ def test_run_full_install_with_error(mocked_call, mocked_output, mocked_error):
 @mock.patch(
     "subprocess.check_call", side_effect=[subprocess.CalledProcessError(1, cmd="check_call")]
 )
-def test_run_full_install_with_flag_error(mocked_call, mocked_output, mocked_error):
+@mock.patch("sdw_updater.Updater.get_provisioned_product", return_value=Product.ALL)
+def test_run_full_install_with_flag_error(mocked_product, mocked_call, mocked_output, mocked_error):
     """
     When a full migration is requested
       And the migration succeeds
