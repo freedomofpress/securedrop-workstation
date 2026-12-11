@@ -257,6 +257,8 @@ def post_provision_journalist() -> None:
 
 def post_provision_admin() -> None:
     sync_appmenus("sd-admin-debian-13")
+    # needs explicit sync because it's based on a dvm
+    run_cmd(["qvm-sync-appmenus", "--regenerate-only", "sd-admin-usb"])
 
 
 def provision_and_configure(product: Product) -> None:
