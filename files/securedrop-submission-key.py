@@ -218,9 +218,11 @@ def copy_pub_key_to_usb(vm: qubesadmin.vm.QubesVM, overwrite: bool) -> None:
             stdout, _ = vm.run_service_for_stdio("qubes.SelectDirectory")
         except subprocess.CalledProcessError:
             raise SubmissionKeyException("no folder selected")
-        untrusted_directory = stdout.decode("ascii", errors="ignore")
-        directory = shlex.quote(untrusted_directory.removesuffix("\n"))
-        if directory.startswith(("/media/", "/run/media/")):
+        untrusted_directory = stdout.decode("utf-8", errors="ignore").removesuffix("\n")
+        # check the path before quoting it, quoting adds a leading "'" when the
+        # path contains spaces (e.g. "/media/user/USB DISK")
+        directory = shlex.quote(untrusted_directory)
+        if untrusted_directory.startswith(("/media/", "/run/media/")):
             break
         print(f"Selected folder is not on a USB drive: {directory}")
         if input("Pick another folder? [Y/n] ").lower() == "n":
@@ -248,7 +250,7 @@ def copy_pub_key_to_usb(vm: qubesadmin.vm.QubesVM, overwrite: bool) -> None:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        print("Failed to unmount drive")
+        print("USB drive unmounted")
 
     except subprocess.CalledProcessError:
         print(f"{BOLD}{RED}WARNING:{RESET} failed to unmount drive", file=sys.stderr)
