@@ -105,8 +105,13 @@ def run_full_install() -> UpdateStatus:
     """
     Re-apply the entire Salt config via securedrop-manage. Required to enforce
     VM state during major migrations, such as template consolidation.
+
+    Only provisioned products are targeted, so that a product that is installed
+    but was never provisioned (via `securedrop-manage apply`) is not provisioned
+    here as a side effect.
     """
-    apply_cmd = ["securedrop-manage", "apply", "--target", "all"]
+    product = get_provisioned_product()
+    apply_cmd = ["securedrop-manage", "apply", "--target", product.value]
     apply_cmd_for_log = (" ").join(apply_cmd)
     sdlog.info(f"Running '{apply_cmd_for_log}' to apply full system state")
     try:
