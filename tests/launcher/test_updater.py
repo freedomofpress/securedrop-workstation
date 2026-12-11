@@ -557,23 +557,33 @@ def test_should_run_updater_invalid_status_value(mocked_write):
             assert Updater.should_launch_updater(TEST_INTERVAL) is True
 
 
-@mock.patch("sdw_updater.Updater.get_provisioned_product", return_value=Product.ALL)
+PROVISIONED_PRODUCT_TOPS = [
+    (Product.JOURNALIST, "securedrop_salt/sd-workstation.top"),
+    (Product.ADMIN, "admin_salt/sd-admin.top"),
+    (Product.ALL, "top.sls"),
+]
+
+
+@pytest.mark.parametrize(("product", "top"), PROVISIONED_PRODUCT_TOPS)
+@mock.patch("sdw_updater.Updater.get_provisioned_product")
 @mock.patch("subprocess.check_output", side_effect=[b""])
 @mock.patch("sdw_updater.Updater.sdlog.error")
 @mock.patch("sdw_updater.Updater.sdlog.info")
 def test_apply_dom0_state_success(
-    mocked_info, mocked_error, mocked_subprocess, mocked_get_provisioned_product
+    mocked_info, mocked_error, mocked_subprocess, mocked_get_provisioned_product, product, top
 ):
-    Updater.apply_dom0_state()
+    mocked_get_provisioned_product.return_value = product
+    assert Updater.apply_dom0_state() == UpdateStatus.UPDATES_OK
     log_call_list = [call("Applying dom0 state"), call("Dom0 state applied")]
     mocked_subprocess.assert_called_once_with(
-        ["sudo", "qubesctl", "--show-output", "state.top", "top.sls"]
+        ["sudo", "qubesctl", "--show-output", "state.top", top]
     )
     mocked_info.assert_has_calls(log_call_list)
     assert not mocked_error.called
 
 
-@mock.patch("sdw_updater.Updater.get_provisioned_product", return_value=Product.ALL)
+@pytest.mark.parametrize(("product", "top"), PROVISIONED_PRODUCT_TOPS)
+@mock.patch("sdw_updater.Updater.get_provisioned_product")
 @mock.patch(
     "subprocess.check_output",
     side_effect=[subprocess.CalledProcessError(1, cmd="check_output", output=b"")],
@@ -581,15 +591,16 @@ def test_apply_dom0_state_success(
 @mock.patch("sdw_updater.Updater.sdlog.error")
 @mock.patch("sdw_updater.Updater.sdlog.info")
 def test_apply_dom0_state_failure(
-    mocked_info, mocked_error, mocked_subprocess, mocked_get_provisioned_product
+    mocked_info, mocked_error, mocked_subprocess, mocked_get_provisioned_product, product, top
 ):
-    Updater.apply_dom0_state()
+    mocked_get_provisioned_product.return_value = product
+    assert Updater.apply_dom0_state() == UpdateStatus.UPDATES_FAILED
     log_error_calls = [
         call("Failed to apply dom0 state. See updater-detail.log for details."),
         call("Command 'check_output' returned non-zero exit status 1."),
     ]
     mocked_subprocess.assert_called_once_with(
-        ["sudo", "qubesctl", "--show-output", "state.top", "top.sls"]
+        ["sudo", "qubesctl", "--show-output", "state.top", top]
     )
     mocked_info.assert_called_once_with("Applying dom0 state")
     mocked_error.assert_has_calls(log_error_calls)
