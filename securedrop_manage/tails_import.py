@@ -268,7 +268,7 @@ def import_journalist_config() -> None:
         if response.lower() != "y" or not _prompt_attach_usb(DEVICE_TAILS_JOURN):
             return
         import_journalist_keepassxc_database()
-    print("Please detach and disconnect the USB drive.\n\n")
+    print("\n\n")
 
 
 def _vault_exists(vault: KeePassXCVault) -> bool:
@@ -321,7 +321,7 @@ def _import_new_journalist_config() -> bool:
             return False
         print("Importing submission key...")
         submission_key_fingerprint = import_submission_key()
-        print("Submission key import complete!\n" "Please detach and disconnect the USB drive.\n\n")
+        print("Submission key import complete!\n\n")
 
     print("Importing Journalist Interface details...\n\n")
     if not _prompt_attach_usb(DEVICE_TAILS_JOURN):
@@ -662,5 +662,5 @@ def import_admin_config() -> None:
             if keepassxc_imported
             else ""
         )
-        + "\nPlease detach and disconnect the USB drive.\n\n"
+        + "\n\n"
     )
