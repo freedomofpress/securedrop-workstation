@@ -216,8 +216,7 @@ install -m 644 files/admin-applications/*.desktop %{buildroot}%{_datadir}/applic
 %dir /usr/share/securedrop/products
 /usr/share/securedrop/products/admin-workstation.json
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminKeePassXC.desktop
-%attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropJournalistInterface.desktop
-%attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropSourceInterface.desktop
+%attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminTorBrowser.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropSshApp.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropSshMon.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminFirewallBrowser.desktop

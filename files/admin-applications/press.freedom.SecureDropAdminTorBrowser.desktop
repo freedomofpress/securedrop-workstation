@@ -1,0 +1,7 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Terminal=false
+Icon=torbrowser
+Name=sd-admin Tor Browser
+Exec=sdw-updater --launch "sd-admin Tor Browser" sd-admin press.freedom.SecureDropTorBrowser
