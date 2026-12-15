@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from datetime import datetime
 
 from sdw_util import Util
-from securedrop_manage.products import get_installed_product
+from securedrop_manage.products import get_provisioned_product
 
 sdlog = Util.get_logger(module=__name__)
 
@@ -164,7 +164,7 @@ def are_session_vms_halted() -> bool:
         sdlog.error("QubesOS not detected, are_session_vms_halted will return False")
         return False
 
-    product = get_installed_product()
+    product = get_provisioned_product()
     vms = []
     if product.contains_journalist:
         vms.append("sd-app")
