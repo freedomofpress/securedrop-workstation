@@ -317,14 +317,11 @@ def _import_new_journalist_config() -> bool:
         print("Found submission key file, proceeding")
     else:
         print("Preparing to import SecureDrop submission key from USB...\n\n")
-        if not _prompt_attach_usb("USB containing the submission key"):
+        if not _prompt_attach_usb(DEVICE_TAILS_SVS):
             return False
         print("Importing submission key...")
         submission_key_fingerprint = import_submission_key()
-        print(
-            "Submission key import complete!\n"
-            "Please detach and disconnect the USB containing the submission key\n\n"
-        )
+        print("Submission key import complete!\n" "Please detach and disconnect the USB drive.\n\n")
 
     print("Importing Journalist Interface details...\n\n")
     if not _prompt_attach_usb(DEVICE_TAILS_JOURN):
