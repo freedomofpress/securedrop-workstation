@@ -44,6 +44,14 @@ VAULT_PERSISTENT_PATH = "/home/user/Persistent"
 DEFAULT_SD_APP_GB = 10
 DEFAULT_SD_LOG_GB = 5
 
+# ANSI color codes
+BOLD = "\033[1m"
+CYAN = "\033[36m"
+RED = "\033[31m"
+ITALIC = "\033[3m"
+RESET = "\033[0m"
+NOTE = f"{BOLD}{CYAN}NOTE:{RESET}"
+
 
 @dataclass(frozen=True)
 class KeePassXCVault:
@@ -285,13 +293,8 @@ def _prompt_attach_usb(usb: str) -> bool:
         stderr=subprocess.DEVNULL,
     )
     print(
-        f"Ensure that the {usb} is connected.\n\n"
-        "1. Attach the USB to the vault VM\n"
-        "2. Open File Manager in the vault VM\n"
-        "3. Select the USB drive in the left sidebar of the file manager.\n"
-        "It should be listed under Devices as 'N GB Encrypted'.\n"
-        "Enter the correct passphrase when prompted.\n\n"
-        "Note: you may see an error 'Failed to open directory TailsData'.\n"
+        f"Ensure that the {usb} is unlocked in 'vault'. Guidance available in the documentation.\n"
+        f"{NOTE} you may see an error 'Failed to open directory TailsData'.\n"
         "This can safely be ignored and the import can still proceed.\n\n"
     )
     response = input("Are you ready to proceed (y/N)? ")
@@ -660,7 +663,4 @@ def import_admin_config() -> None:
             else ""
         )
         + "\nPlease detach and disconnect the USB drive.\n\n"
-        f"Next, open a terminal in {SD_ADMIN_VM} and run:\n\n"
-        "  securedrop-admin qubesconfig\n\n"
-        "to set up Tor access and SSH aliases for the SecureDrop servers."
     )
