@@ -11,7 +11,7 @@ from sdw_updater import Updater, strings
 from sdw_updater.Updater import UpdateStatus
 from sdw_updater.UpdaterAppUiQt6 import Ui_UpdaterDialog
 from sdw_util import Util
-from securedrop_manage.products import get_installed_product
+from securedrop_manage.products import get_provisioned_product
 
 logger = Util.get_logger(module=__name__)
 
@@ -36,7 +36,7 @@ def default_launch_target() -> LaunchTarget | None:
     """
     The Inbox if the Journalist Workstation is installed, otherwise nothing
     """
-    if get_installed_product().contains_journalist:
+    if get_provisioned_product().contains_journalist:
         return InboxTarget
     return None
 
