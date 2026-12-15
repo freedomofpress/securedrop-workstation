@@ -51,6 +51,9 @@ RED = "\033[31m"
 ITALIC = "\033[3m"
 RESET = "\033[0m"
 NOTE = f"{BOLD}{CYAN}NOTE:{RESET}"
+DEVICE_TAILS_SVS = f"{BOLD}Secure Viewing Station USB{RESET}"
+DEVICE_TAILS_JOURN = f"{BOLD}Journalist Workstation USB{RESET}"
+DEVICE_TAILS_ADMIN = f"{BOLD}Admin Workstation USB{RESET}"
 
 
 @dataclass(frozen=True)
@@ -260,9 +263,9 @@ def import_journalist_config() -> None:
         if not _vault_exists(vault):
             return
         response = input(
-            f"Import a KeePassXC database from a Journalist Workstation USB into {vault.vm} (y/N)? "
+            f"Import a KeePassXC database from a {DEVICE_TAILS_JOURN} into {vault.vm} (y/N)? "
         )
-        if response.lower() != "y" or not _prompt_attach_usb("Journalist Workstation USB"):
+        if response.lower() != "y" or not _prompt_attach_usb(DEVICE_TAILS_JOURN):
             return
         import_journalist_keepassxc_database()
     print("Please detach and disconnect the USB drive.\n\n")
@@ -324,7 +327,7 @@ def _import_new_journalist_config() -> bool:
         )
 
     print("Importing Journalist Interface details...\n\n")
-    if not _prompt_attach_usb("Journalist Workstation USB"):
+    if not _prompt_attach_usb(DEVICE_TAILS_JOURN):
         return False
     try:
         ji_addr, ji_auth_token = import_journalist_interface_config()
@@ -587,8 +590,8 @@ def import_journalist_keepassxc_database() -> bool:
     vault = JOURNALIST_KEEPASSXC_VAULT
     if _is_admin_workstation_usb():
         print(
-            "This is an Admin Workstation USB, so its KeePassXC database was not imported\n"
-            f"into {vault.vm}. Attach a Journalist Workstation USB to import its database."
+            f"This is an {DEVICE_TAILS_ADMIN}, so its KeePassXC database was not imported\n"
+            f"into {vault.vm}. Attach a {DEVICE_TAILS_JOURN} to import its database."
         )
         return False
     if not import_keepassxc_database(vault):
@@ -620,7 +623,7 @@ def import_admin_config() -> None:
             return
 
     print("Preparing to import Admin Workstation configuration from USB...\n\n")
-    if not _prompt_attach_usb("Admin Workstation USB"):
+    if not _prompt_attach_usb(DEVICE_TAILS_ADMIN):
         return
 
     print("Importing Admin Workstation configuration...")
@@ -636,13 +639,13 @@ def import_admin_config() -> None:
     if not _check_in_qube("vault", f"test -f {tails_config}/site-specific"):
         raise ManageException(
             f"No site-specific file found in {TAILS_ADMIN_CONFIG_PATH}.\n"
-            "This looks like a Journalist Workstation USB; attach an Admin Workstation USB instead."
+            f"This looks like a {DEVICE_TAILS_JOURN}; attach an {DEVICE_TAILS_ADMIN} instead."
         )
     ssh_keys = f"{TAILS_SSH_PATH}/id_rsa {TAILS_SSH_PATH}/id_rsa.pub"
     if not _check_in_qube("vault", f"stat {ssh_keys} > /dev/null"):
         raise ManageException(
             f"No SSH keys found in {TAILS_SSH_PATH}.\n"
-            "Check that SSH Client persistence is enabled on the Admin Workstation USB."
+            f"Check that SSH Client persistence is enabled on the {DEVICE_TAILS_ADMIN}."
         )
 
     print(f"Copying configuration to {SD_ADMIN_VM}...")
