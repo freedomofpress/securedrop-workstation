@@ -296,7 +296,8 @@ def _prompt_attach_usb(usb: str) -> bool:
         stderr=subprocess.DEVNULL,
     )
     print(
-        f"Ensure that the {usb} is unlocked in 'vault'. Guidance available in the documentation.\n"
+        f"Ensure that the {usb} is connected to 'vault' and unlocked.\n"
+        "Guidance available in the documentation.\n\n"
         f"{NOTE} you may see an error 'Failed to open directory TailsData'.\n"
         "This can safely be ignored and the import can still proceed.\n\n"
     )
