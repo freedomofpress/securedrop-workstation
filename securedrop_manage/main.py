@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
-from contextlib import ContextDecorator, contextmanager
+from contextlib import ContextDecorator, contextmanager, suppress
 from enum import Enum
 from pathlib import Path
 from typing import Literal
@@ -554,8 +554,10 @@ def revert_dom0_menu() -> None:
     Undo the dom0 app menu settings
     """
     dom0 = Qubes().domains["dom0"]
-    del dom0.features["menu-favorites"]
-    del dom0.features["menu-initial-page"]
+    with suppress(KeyError):
+        del dom0.features["menu-favorites"]
+    with suppress(KeyError):
+        del dom0.features["menu-initial-page"]
 
 
 def perform_uninstall(product: Product) -> None:
