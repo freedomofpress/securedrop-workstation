@@ -296,10 +296,10 @@ def _prompt_attach_usb(usb: str) -> bool:
         stderr=subprocess.DEVNULL,
     )
     print(
-        f"Ensure that the {usb} is connected to 'vault' and unlocked.\n"
-        "Guidance available in the documentation.\n\n"
+        f"Ensure that the Tails persistent volume of {usb} is attached to 'vault' and unlocked.\n\n"
         f"{NOTE} you may see an error 'Failed to open directory TailsData'.\n"
         "This can safely be ignored and the import can still proceed.\n\n"
+        f"{ITALIC}For additional guidance, please refer to docs.securedrop.org.{RESET}\n"
     )
     response = input("Are you ready to proceed (y/N)? ")
     if response.lower() != "y":
