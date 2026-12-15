@@ -37,8 +37,7 @@ sd-admin:
         - menu-items: >-
             org.gnome.Nautilus.desktop
             xfce4-terminal.desktop
-            press.freedom.SecureDropJournalistInterface.desktop
-            press.freedom.SecureDropSourceInterface.desktop
+            press.freedom.SecureDropTorBrowser.desktop
             press.freedom.SecureDropSshApp.desktop
             press.freedom.SecureDropSshMon.desktop
     - require:
@@ -61,8 +60,7 @@ sd-admin-dom0-menu:
     - set:
       - menu-favorites: >-
           press.freedom.SecureDropAdminKeePassXC.desktop
-          press.freedom.SecureDropJournalistInterface.desktop
-          press.freedom.SecureDropSourceInterface.desktop
+          press.freedom.SecureDropAdminTorBrowser.desktop
           press.freedom.SecureDropSshApp.desktop
           press.freedom.SecureDropSshMon.desktop
           press.freedom.SecureDropAdminFirewallBrowser.desktop

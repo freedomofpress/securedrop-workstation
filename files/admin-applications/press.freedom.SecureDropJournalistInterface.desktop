@@ -1,7 +1,0 @@
-[Desktop Entry]
-Version=1.0
-Type=Application
-Terminal=false
-Icon=securedrop
-Name=sd-admin Admin Interface
-Exec=sdw-updater --launch "sd-admin Admin Interface" sd-admin press.freedom.SecureDropJournalistInterface

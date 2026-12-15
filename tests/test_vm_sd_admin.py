@@ -81,8 +81,7 @@ def test_admin_menu_favorites(all_vms: VMCollection) -> None:
     favorites = all_vms["dom0"].features.get("menu-favorites", "")
     assert favorites.split() == [
         "press.freedom.SecureDropAdminKeePassXC.desktop",
-        "press.freedom.SecureDropJournalistInterface.desktop",
-        "press.freedom.SecureDropSourceInterface.desktop",
+        "press.freedom.SecureDropAdminTorBrowser.desktop",
         "press.freedom.SecureDropSshApp.desktop",
         "press.freedom.SecureDropSshMon.desktop",
         "press.freedom.SecureDropAdminFirewallBrowser.desktop",
