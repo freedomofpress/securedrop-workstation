@@ -1,5 +1,5 @@
 Name:           securedrop-workstation-dom0-config
-Version:        2.0.0~rc1
+Version:        2.0.0~rc2
 Release:        1%{?dist}
 Summary:        SecureDrop Workstation
 
@@ -316,6 +316,9 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Wed Dec 16 2026 SecureDrop Team <securedrop@freedom.press> - 2.0.0~rc2-1
+- See changelog.md
+
 * Thu Dec 03 2026 SecureDrop Team <securedrop@freedom.press> - 2.0.0~rc1-1
 - See changelog.md
 
