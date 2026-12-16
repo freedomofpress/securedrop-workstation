@@ -309,7 +309,7 @@ def test_default_launch_target(product, expected):
     Then the Inbox should be launched if the Journalist Workstation is installed
      And nothing should be launched otherwise
     """
-    with mock.patch("sdw_updater.UpdaterApp.get_installed_product", return_value=product):
+    with mock.patch("sdw_updater.UpdaterApp.get_provisioned_product", return_value=product):
         assert UpdaterApp.default_launch_target() == expected
 
 
