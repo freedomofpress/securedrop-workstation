@@ -1,5 +1,27 @@
 # changelog
 
+## 2.0.0-rc2
+
+* Admin Workstation
+  * Install grub2-pvh-xen for grsec kernel to work (#2043)
+  * Don't set sd-admin-usb internal (through inheritance) (#2052)
+  * Add launcher for sd-admin-usb Files (#2069)
+  * Increase sd-admin's private volume to 10G (#2064)
+  * Update dom0 launchers with Tor Browser change (#2076)
+
+* Journalist Workstation
+  * Use vault for securedrop-submission-key export --target=usb (#2036)
+  * Keep sd-workstation catch-all denies during the 2.0.0 upgrade (#2033)
+  * tails-import: also copy over journalist keepassxc db (#2039)
+
+* Common
+  * Update only provisioned products (#2063)
+  * Simplify Tails import instructions (#2075)
+
+* Internal and development
+  * [OpenQA fix] dev: stop copying submission key to Salt tree (#2057)
+  * Allow running revert_dom0_menu() multiple times during uninstall (#2072)
+
 ## 2.0.0-rc1
 
 This release introduces the SecureDrop Admin Workstation, which fully replaces
