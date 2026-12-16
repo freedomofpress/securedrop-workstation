@@ -223,6 +223,7 @@ install -m 644 files/admin-applications/*.desktop %{buildroot}%{_datadir}/applic
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminFirewallBrowser.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminTerminal.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminFiles.desktop
+%attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminUsbFiles.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminDisks.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropDom0Terminal.desktop
 %doc README.md
