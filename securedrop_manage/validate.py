@@ -20,7 +20,12 @@ from securedrop_manage import (
     SUBMISSION_KEY_FILENAME,
     ManageException,
 )
-from securedrop_manage.config_types import AdminConfig, JournalistConfig, ValidationError
+from securedrop_manage.config_types import (
+    AdminConfig,
+    JournalistConfig,
+    ValidationError,
+    VmSizes,
+)
 from securedrop_manage.products import Product
 
 
@@ -32,6 +37,17 @@ def validate_config(path: Path, product: Product) -> None:
             AdminConfigValidator(path)
     except ValidationError:
         raise ManageException("Error while validating configuration")
+
+
+def check_existing_vmsizes(vmsizes: VmSizes) -> None:
+    """Reject configured sizes (in GiB) that would shrink any VM's existing private volume."""
+    app = Qubes()
+    for vm_name, size_gb in vmsizes.by_vm_name().items():
+        if vm_name not in app.domains:
+            continue
+        vol = app.domains[vm_name].volumes["private"]
+        if vol.size > size_gb * 1024 * 1024 * 1024:
+            raise ValidationError(f"{vm_name} private volume is already bigger than configuration.")
 
 
 class JournalistConfigValidator:
@@ -117,33 +133,29 @@ class JournalistConfigValidator:
 
     def validate_existing_size(self) -> None:
         """Reject configs that would shrink an existing private volume."""
-        app = Qubes()
-        if "sd-app" in app.domains:
-            vm = app.domains["sd-app"]
-            vol = vm.volumes["private"]
-            if not (vol.size <= self.config.vmsizes.sd_app * 1024 * 1024 * 1024):
-                raise ValidationError("sd-app private volume is already bigger than configuration.")
-
-        if "sd-log" in app.domains:
-            vm = app.domains["sd-log"]
-            vol = vm.volumes["private"]
-            if not (vol.size <= self.config.vmsizes.sd_log * 1024 * 1024 * 1024):
-                raise ValidationError("sd-log private volume is already bigger than configuration.")
+        check_existing_vmsizes(self.config.vmsizes)
 
 
 class AdminConfigValidator:
     """
     The admin workstation only needs a subset of `config.json`, which is
     validated by `AdminConfigValidator`. The file is optional there, defaulting
-    to the prod environment.
+    to the prod environment and a 10GiB sd-admin private volume. Like
+    `JournalistConfigValidator`, it also rejects configs that would shrink an
+    existing private volume.
     """
 
     def __init__(self, config_base_dir: str | os.PathLike[str]) -> None:
         self.config_filepath = os.path.join(config_base_dir, CONFIG_FILENAME)
         self.config: AdminConfig
-        if not os.path.exists(self.config_filepath):
+        if os.path.exists(self.config_filepath):
+            with open(self.config_filepath) as f:
+                self.config = AdminConfig.parse(json.load(f))
+        else:
             # config.json is optional for the admin workstation
             self.config = AdminConfig(environment="prod")
-            return
-        with open(self.config_filepath) as f:
-            self.config = AdminConfig.parse(json.load(f))
+        self.validate_existing_size()
+
+    def validate_existing_size(self) -> None:
+        """Reject configs that would shrink an existing private volume."""
+        check_existing_vmsizes(self.config.vmsizes)
