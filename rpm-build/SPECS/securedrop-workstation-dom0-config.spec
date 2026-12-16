@@ -164,6 +164,8 @@ install -m 644 files/36-securedrop-admin.policy %{buildroot}/etc/qubes/policy.d/
 
 # Admin application launchers, shown in the dom0 application menu
 install -m 644 files/admin-applications/*.desktop %{buildroot}%{_datadir}/applications/
+install -m 755 -d %{buildroot}%{_datadir}/icons/hicolor/128x128/apps/
+install -m 644 files/admin-applications/torbrowser.png %{buildroot}%{_datadir}/icons/hicolor/128x128/apps/
 
 %files
 %attr(755, root, root) %{_bindir}/sdw-upgrade
@@ -216,8 +218,7 @@ install -m 644 files/admin-applications/*.desktop %{buildroot}%{_datadir}/applic
 %dir /usr/share/securedrop/products
 /usr/share/securedrop/products/admin-workstation.json
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminKeePassXC.desktop
-%attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropJournalistInterface.desktop
-%attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropSourceInterface.desktop
+%attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminTorBrowser.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropSshApp.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropSshMon.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminFirewallBrowser.desktop
@@ -226,6 +227,8 @@ install -m 644 files/admin-applications/*.desktop %{buildroot}%{_datadir}/applic
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminUsbFiles.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminDisks.desktop
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropDom0Terminal.desktop
+%{_datadir}/icons/hicolor/128x128/apps/torbrowser.png
+
 %doc README.md
 %license LICENSE
 
