@@ -1,0 +1,7 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Terminal=false
+Icon=system-file-manager
+Name=sd-admin-usb Files
+Exec=sdw-updater --launch "sd-admin-usb Files" sd-admin-usb org.gnome.Nautilus

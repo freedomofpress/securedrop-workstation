@@ -68,6 +68,7 @@ sd-admin-dom0-menu:
           press.freedom.SecureDropAdminFirewallBrowser.desktop
           press.freedom.SecureDropAdminTerminal.desktop
           press.freedom.SecureDropAdminFiles.desktop
+          press.freedom.SecureDropAdminUsbFiles.desktop
           press.freedom.SecureDropAdminDisks.desktop
           press.freedom.SecureDropDom0Terminal.desktop
           qubes-backup.desktop
