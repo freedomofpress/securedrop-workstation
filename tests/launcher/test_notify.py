@@ -276,7 +276,7 @@ def test_are_session_vms_halted(product, states, expected):
      And only the VMs for the installed product(s) should be checked
     """
     with (
-        mock.patch("sdw_notify.Notify.get_installed_product", return_value=product),
+        mock.patch("sdw_notify.Notify.get_provisioned_product", return_value=product),
         mock.patch(
             "subprocess.check_output", side_effect=lambda cmd: qvm_ls_output(cmd[1], states[cmd[1]])
         ) as mocked_output,
@@ -289,7 +289,7 @@ def test_are_session_vms_halted(product, states, expected):
 
 
 @mock.patch("sdw_util.Util.OS_RELEASE_FILE", FIXTURES_PATH / "os-release-qubes-4.1")
-@mock.patch("sdw_notify.Notify.get_installed_product", return_value=Product.ALL)
+@mock.patch("sdw_notify.Notify.get_provisioned_product", return_value=Product.ALL)
 @mock.patch("subprocess.check_output", side_effect=subprocess.CalledProcessError(1, "check_output"))
 def test_are_session_vms_halted_error(patched_subprocess, patched_product):
     """
