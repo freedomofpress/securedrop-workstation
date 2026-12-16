@@ -1,8 +1,10 @@
 import json
+import shlex
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -76,3 +78,39 @@ def test_refuses_overwrite(home: Path, run_main: Callable) -> None:
         run_main("generate", "Placeholder Org")
     assert (config_dir / "sd-journalist.sec").read_text() == "existing"
     assert not (config_dir / "config.json").exists()
+
+
+@pytest.fixture
+def script(load_non_standard_module: Callable, mocker: MockerFixture) -> ModuleType:
+    """The script, with the copy to the USB drive and its unmounting mocked"""
+    script = load_non_standard_module(SCRIPT_PATH)
+    mocker.patch.object(script, "copy_file_to_qube")
+    mocker.patch.object(script.subprocess, "run")
+    return script
+
+
+def test_exports_to_usb_path_with_space(script: ModuleType, mocker: MockerFixture) -> None:
+    mocker.patch("builtins.input", return_value="n")
+    vault = mocker.Mock()
+    vault.run_service_for_stdio.return_value = (b"/run/media/user/USB DISK\n", b"")
+    script.copy_pub_key_to_usb(vault, overwrite=False)
+    target_path = script.copy_file_to_qube.call_args.kwargs["target_path"]
+    assert shlex.split(target_path) == ["/run/media/user/USB DISK/SecureDrop.asc"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [b"/run/media/user/CL\xc3\x89\n", b"/run/media/user/USB\x1b[2J\n"],
+    ids=["non-ascii", "control-character"],
+)
+def test_refuses_usb_path_outside_printable_ascii(
+    script: ModuleType, mocker: MockerFixture, capsys: pytest.CaptureFixture[str], path: bytes
+) -> None:
+    prompt = mocker.patch("builtins.input", return_value="n")
+    vault = mocker.Mock()
+    vault.run_service_for_stdio.return_value = (path, b"")
+    with pytest.raises(script.SubmissionKeyException):
+        script.copy_pub_key_to_usb(vault, overwrite=False)
+    prompt.assert_not_called()
+    script.copy_file_to_qube.assert_not_called()
+    assert "\x1b" not in capsys.readouterr().out
