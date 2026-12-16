@@ -20,7 +20,12 @@ from securedrop_manage import (
     SUBMISSION_KEY_FILENAME,
     ManageException,
 )
-from securedrop_manage.config_types import AdminConfig, JournalistConfig, ValidationError
+from securedrop_manage.config_types import (
+    AdminConfig,
+    JournalistConfig,
+    ValidationError,
+    VmSizes,
+)
 from securedrop_manage.products import Product
 
 
@@ -34,13 +39,15 @@ def validate_config(path: Path, product: Product) -> None:
         raise ManageException("Error while validating configuration")
 
 
-def check_existing_vmsize(app: Qubes, vm_name: str, size_gb: int) -> None:
-    """Reject a configured size (in GiB) that would shrink the VM's existing private volume."""
-    if vm_name not in app.domains:
-        return
-    vol = app.domains[vm_name].volumes["private"]
-    if vol.size > size_gb * 1024 * 1024 * 1024:
-        raise ValidationError(f"{vm_name} private volume is already bigger than configuration.")
+def check_existing_vmsizes(vmsizes: VmSizes) -> None:
+    """Reject configured sizes (in GiB) that would shrink any VM's existing private volume."""
+    app = Qubes()
+    for vm_name, size_gb in vmsizes.by_vm_name().items():
+        if vm_name not in app.domains:
+            continue
+        vol = app.domains[vm_name].volumes["private"]
+        if vol.size > size_gb * 1024 * 1024 * 1024:
+            raise ValidationError(f"{vm_name} private volume is already bigger than configuration.")
 
 
 class JournalistConfigValidator:
@@ -126,9 +133,7 @@ class JournalistConfigValidator:
 
     def validate_existing_size(self) -> None:
         """Reject configs that would shrink an existing private volume."""
-        app = Qubes()
-        check_existing_vmsize(app, "sd-app", self.config.vmsizes.sd_app)
-        check_existing_vmsize(app, "sd-log", self.config.vmsizes.sd_log)
+        check_existing_vmsizes(self.config.vmsizes)
 
 
 class AdminConfigValidator:
@@ -153,4 +158,4 @@ class AdminConfigValidator:
 
     def validate_existing_size(self) -> None:
         """Reject configs that would shrink an existing private volume."""
-        check_existing_vmsize(Qubes(), "sd-admin", self.config.vmsizes.sd_admin)
+        check_existing_vmsizes(self.config.vmsizes)

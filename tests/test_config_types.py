@@ -27,8 +27,8 @@ from securedrop_manage.config_types import (
     AdminVmSizes,
     HidservConfig,
     JournalistConfig,
+    JournalistVmSizes,
     ValidationError,
-    VmSizes,
 )
 
 FIXTURES = Path(__file__).parent / "files"
@@ -218,7 +218,7 @@ def test_hidserv_parse_unit() -> None:
 
 def test_vmsizes_parse_unit() -> None:
     raw = _load("testconfig.json")["vmsizes"]
-    s = VmSizes.parse(raw)
+    s = JournalistVmSizes.parse(raw)
     assert s.sd_app == 10
     assert s.sd_log == 5
 
@@ -230,7 +230,7 @@ def test_hidserv_parse_rejects_non_dict() -> None:
 
 def test_vmsizes_parse_rejects_non_dict() -> None:
     with pytest.raises(ValidationError, match=re.escape("'vmsizes' must be a JSON object")):
-        VmSizes.parse(42)
+        JournalistVmSizes.parse(42)
 
 
 # --- AdminConfig --------------------------------------------------------------
