@@ -1,0 +1,2 @@
+# See 60-securedrop-journalist.policy for why this sorts after 50-.
+qubes.USB               *           @tag:sd-admin @anyvm deny
