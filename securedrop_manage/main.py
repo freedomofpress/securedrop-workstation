@@ -609,7 +609,15 @@ def is_managed(qube: str | QubesVM) -> bool:
     return not getattr(qube, "is_preload", False)
 
 
-def main() -> None:  # noqa: PLR0912
+def main() -> None:
+    try:
+        run()
+    except ManageException as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+def run() -> None:  # noqa: PLR0912
     if os.geteuid() == 0:
         print("Please do not run this script as root.")
         sys.exit(0)
@@ -624,8 +632,12 @@ def main() -> None:  # noqa: PLR0912
     args = parse_args()
 
     if args.command is Command.VALIDATE:
-        print("Validating...", end="")
-        validate_config(CONFIG_PATH, args.product)
+        print("Validating...", end="", flush=True)
+        try:
+            validate_config(CONFIG_PATH, args.product)
+        except ManageException:
+            print("FAILED")
+            raise
         print("OK")
     elif args.command is Command.APPLY:
         if args.product.contains_journalist:

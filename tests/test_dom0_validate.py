@@ -3,8 +3,14 @@ from pathlib import Path
 
 import pytest
 
+from securedrop_manage import ManageException
 from securedrop_manage.config_types import ValidationError
-from securedrop_manage.validate import AdminConfigValidator, JournalistConfigValidator
+from securedrop_manage.products import Product
+from securedrop_manage.validate import (
+    AdminConfigValidator,
+    JournalistConfigValidator,
+    validate_config,
+)
 from tests.markers import needs_dom0
 
 
@@ -30,6 +36,13 @@ def test_missing_config(tmp_path: Path) -> None:
         JournalistConfigValidator(tmp_path)
 
     assert "Config file does not exist" in exc_info.exconly()
+
+
+def test_validate_config_keeps_error_message(tmp_path: Path) -> None:
+    with pytest.raises(ManageException, match="Config file does not exist") as exc_info:
+        validate_config(tmp_path, Product.JOURNALIST)
+
+    assert isinstance(exc_info.value.__cause__, ValidationError)
 
 
 def test_config_malformed_key(resources_dir: Path, tmp_path: Path) -> None:

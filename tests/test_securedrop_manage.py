@@ -565,7 +565,7 @@ class TestImportFromTailsAdmin:
         systemctl = mocker.patch.object(usb, "user_systemctl")
         systemctl.return_value.returncode = 0
 
-        with pytest.raises(manage.ManageException, match="no USB"):
+        with pytest.raises(SystemExit):
             manage.main()
         assert systemctl.call_args == mocker.call("start", usb.USB_ATTACH_UNIT)
 
@@ -575,9 +575,47 @@ class TestImportFromTailsAdmin:
         )
         import_admin_config = mocker.patch.object(manage, "import_admin_config")
 
-        with pytest.raises(manage.ManageException):
+        with pytest.raises(SystemExit):
             manage.main()
         import_admin_config.assert_not_called()
+
+
+class TestMainErrorHandling:
+    @pytest.fixture(autouse=True)
+    def _journalist_installed(self, mocker: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        mocker.patch.object(manage.os, "geteuid", return_value=1000)
+        mocker.patch.object(manage, "get_installed_product", return_value=manage.Product.JOURNALIST)
+        mocker.patch.object(manage, "move_legacy_config")
+        monkeypatch.setattr("sys.argv", ["securedrop-manage", "validate"])
+
+    def test_validate_ok(self, mocker: Any, capsys: pytest.CaptureFixture[str]) -> None:
+        mocker.patch.object(manage, "validate_config")
+
+        manage.main()
+
+        assert capsys.readouterr().out == "Validating...OK\n"
+
+    def test_manage_exception_prints_error_and_exits_1(
+        self, mocker: Any, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        mocker.patch.object(
+            manage,
+            "validate_config",
+            side_effect=manage.ManageException(
+                "Configuration is invalid: Configured fingerprint does not match key!"
+            ),
+        )
+
+        with pytest.raises(SystemExit) as exc_info:
+            manage.main()
+
+        assert exc_info.value.code == 1
+        captured = capsys.readouterr()
+        assert captured.out == "Validating...FAILED\n"
+        assert captured.err == (
+            "Error: Configuration is invalid: Configured fingerprint does not match key!\n"
+        )
+        assert "Traceback" not in captured.err
 
 
 class TestImportAdminConfig:
