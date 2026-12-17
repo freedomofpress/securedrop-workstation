@@ -1041,7 +1041,7 @@ class TestImportKeePassXCDatabase:
 
         out = capsys.readouterr().out
         assert f"provision the {vault.workstation}" in out
-        assert "securedrop-manage import --from tails again" in out
+        assert f"securedrop-manage import --from keepassxc --target {vault.product.value}" in out
 
     def test_vault_qube_exists(self, fake_qubes: dict[str, Path], vault: Any) -> None:
         assert tails_import._vault_exists(vault)
@@ -1136,23 +1136,6 @@ class TestImportJournalistKeePassXCDatabase:
         assert fake_qubes["journalist_kdbx"].name == "journalist.kdbx"
         assert not fake_qubes["vault_kdbx"].exists()
 
-    def test_new_config_skips_database_before_provisioning(
-        self, fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        mocker.patch.object(
-            tails_import, "validate_config", side_effect=manage.ManageException("no config")
-        )
-        mocker.patch.object(tails_import, "_import_new_journalist_config", return_value=True)
-        mocker.patch.object(tails_import, "Qubes").return_value.domains = ["vault"]
-        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
-        prompt = mocker.patch("builtins.input")
-
-        tails_import.import_journalist_config()
-
-        prompt.assert_not_called()
-        assert not fake_qubes["journalist_kdbx"].exists()
-        assert "securedrop-manage import --from tails again" in capsys.readouterr().out
-
     @pytest.mark.parametrize(
         "site_specific",
         [
@@ -1186,7 +1169,7 @@ class TestImportJournalistKeePassXCDatabase:
 
         assert "KeePassXC database was not imported" in capsys.readouterr().out
 
-    def test_journalist_config_import_includes_database(
+    def test_journalist_config_import_excludes_database(
         self, fake_qubes: dict[str, Path], mocker: Any, tmp_path: Path
     ) -> None:
         _start_vault_is_skipped(mocker)
@@ -1209,61 +1192,121 @@ class TestImportJournalistKeePassXCDatabase:
         tails_import.import_journalist_config()
 
         assert (config_path / tails_import.CONFIG_FILENAME).exists()
-        assert fake_qubes["journalist_kdbx"].read_text() == "secrets\n"
+        assert not fake_qubes["journalist_kdbx"].exists()
 
-    def _valid_journalist_config(self, mocker: Any) -> Any:
-        mocker.patch.object(tails_import, "validate_config")
-        _start_vault_is_skipped(mocker)
-        return mocker.patch.object(tails_import, "_import_new_journalist_config")
-
-    def test_valid_journalist_config_still_imports_database(
-        self, fake_qubes: dict[str, Path], mocker: Any
+    @pytest.mark.parametrize("valid_config", [True, False], ids=["valid-config", "new-config"])
+    def test_journalist_config_import_skips_database(
+        self, fake_qubes: dict[str, Path], mocker: Any, valid_config: bool
     ) -> None:
-        import_new_config = self._valid_journalist_config(mocker)
+        # sd-journalist-vault likely doesn't exist yet; `import --from keepassxc` does it later
+        _start_vault_is_skipped(mocker)
+        mocker.patch.object(
+            tails_import,
+            "validate_config",
+            side_effect=None if valid_config else manage.ManageException("no config"),
+        )
+        import_new_config = mocker.patch.object(
+            tails_import, "_import_new_journalist_config", return_value=False
+        )
+        import_database = mocker.patch.object(tails_import, "import_journalist_keepassxc_database")
+        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
+        prompt = mocker.patch("builtins.input", return_value="y")
+
+        tails_import.import_journalist_config()
+
+        assert import_new_config.called is not valid_config
+        import_database.assert_not_called()
+        prompt.assert_not_called()
+        assert not fake_qubes["journalist_kdbx"].exists()
+
+
+@pytest.mark.parametrize(
+    ("product", "kdbx", "other_kdbx"),
+    [
+        (manage.Product.JOURNALIST, "journalist_kdbx", "vault_kdbx"),
+        (manage.Product.ADMIN, "vault_kdbx", "journalist_kdbx"),
+    ],
+)
+class TestImportKeePassXCOnly:
+    def test_imports_only_database(
+        self,
+        fake_qubes: dict[str, Path],
+        mocker: Any,
+        capsys: pytest.CaptureFixture[str],
+        product: manage.Product,
+        kdbx: str,
+        other_kdbx: str,
+    ) -> None:
+        _start_vault_is_skipped(mocker)
+        validate_config = mocker.patch.object(tails_import, "validate_config")
+        import_new_config = mocker.patch.object(tails_import, "_import_new_journalist_config")
+        copy_admin_config = mocker.patch.object(tails_import, "copy_admin_config")
         (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
         mocker.patch("builtins.input", return_value="y")
 
-        tails_import.import_journalist_config()
+        tails_import.import_keepassxc(product)
 
+        validate_config.assert_not_called()
         import_new_config.assert_not_called()
-        assert fake_qubes["journalist_kdbx"].read_text() == "secrets\n"
+        copy_admin_config.assert_not_called()
+        assert fake_qubes[kdbx].read_text() == "secrets\n"
+        assert not fake_qubes[other_kdbx].exists()
+        assert "KeePassXC database imported" in capsys.readouterr().out
 
-    @pytest.mark.parametrize("responses", [["n"], ["y", "n"]], ids=["declines-import", "not-ready"])
-    def test_valid_journalist_config_can_skip_database(
-        self, fake_qubes: dict[str, Path], mocker: Any, responses: list[str]
+    def test_not_ready_skips_database(
+        self,
+        fake_qubes: dict[str, Path],
+        mocker: Any,
+        product: manage.Product,
+        kdbx: str,
+        other_kdbx: str,
     ) -> None:
-        self._valid_journalist_config(mocker)
+        _start_vault_is_skipped(mocker)
         (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
-        mocker.patch("builtins.input", side_effect=responses)
+        mocker.patch("builtins.input", return_value="n")
 
-        tails_import.import_journalist_config()
+        tails_import.import_keepassxc(product)
 
-        assert not fake_qubes["journalist_kdbx"].exists()
+        assert not fake_qubes[kdbx].exists()
 
-    def test_valid_journalist_config_skips_database_before_provisioning(
-        self, fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
+    def test_skips_before_provisioning(
+        self,
+        fake_qubes: dict[str, Path],
+        mocker: Any,
+        capsys: pytest.CaptureFixture[str],
+        product: manage.Product,
+        kdbx: str,
+        other_kdbx: str,
     ) -> None:
-        self._valid_journalist_config(mocker)
         mocker.patch.object(tails_import, "Qubes").return_value.domains = ["vault"]
         prompt = mocker.patch("builtins.input")
 
-        tails_import.import_journalist_config()
+        tails_import.import_keepassxc(product)
 
         prompt.assert_not_called()
-        assert "securedrop-manage import --from tails again" in capsys.readouterr().out
-
-    def test_cancelled_journalist_config_import_skips_database(
-        self, fake_qubes: dict[str, Path], mocker: Any
-    ) -> None:
-        mocker.patch.object(
-            tails_import, "validate_config", side_effect=manage.ManageException("no config")
+        assert (
+            f"securedrop-manage import --from keepassxc --target {product.value}"
+            in capsys.readouterr().out
         )
-        mocker.patch.object(tails_import, "_import_new_journalist_config", return_value=False)
-        import_database = mocker.patch.object(tails_import, "import_journalist_keepassxc_database")
 
-        tails_import.import_journalist_config()
 
-        import_database.assert_not_called()
+def test_import_journalist_keepassxc_refuses_admin_usb(
+    fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _start_vault_is_skipped(mocker)
+    (fake_qubes["usb"] / "site-specific").write_text("app_hostname: app\n")
+    (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
+    mocker.patch("builtins.input", return_value="y")
+
+    tails_import.import_keepassxc(manage.Product.JOURNALIST)
+
+    assert not fake_qubes["journalist_kdbx"].exists()
+    assert "so its KeePassXC database was not imported" in capsys.readouterr().out
+
+
+def test_import_keepassxc_needs_one_workstation() -> None:
+    with pytest.raises(ValueError, match="one workstation"):
+        tails_import.import_keepassxc(manage.Product.ALL)
 
 
 class TestImportFromTailsJournalist:
@@ -1273,6 +1316,8 @@ class TestImportFromTailsJournalist:
         mocker.patch.object(manage, "get_installed_product", return_value=manage.Product.JOURNALIST)
         mocker.patch.object(manage, "move_legacy_config")
         monkeypatch.setattr("sys.argv", ["securedrop-manage", "import", "--from", "tails"])
+        # don't touch the host's USB auto-attach daemon
+        mocker.patch.object(usb, "user_systemctl").return_value.returncode = 0
 
     def test_calls_import_journalist_config(self, mocker: Any) -> None:
         validate_config = mocker.patch.object(manage, "validate_config")
@@ -1282,6 +1327,91 @@ class TestImportFromTailsJournalist:
 
         import_config.assert_called_once_with()
         validate_config.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("source", "import_function", "import_args"),
+        [
+            ("tails", "import_journalist_config", ()),
+            ("keepassxc", "import_keepassxc", (manage.Product.JOURNALIST,)),
+        ],
+    )
+    def test_pauses_usb_autoattach(
+        self,
+        mocker: Any,
+        monkeypatch: pytest.MonkeyPatch,
+        source: str,
+        import_function: str,
+        import_args: tuple[manage.Product, ...],
+    ) -> None:
+        # the Journalist USB is attached to vault, not sd-devices
+        monkeypatch.setattr("sys.argv", ["securedrop-manage", "import", "--from", source])
+        calls = mocker.Mock()
+        calls.user_systemctl.return_value.returncode = 0
+        mocker.patch.object(manage, import_function, calls.import_function)
+        mocker.patch.object(usb, "user_systemctl", calls.user_systemctl)
+
+        manage.main()
+
+        assert calls.mock_calls == [
+            mocker.call.user_systemctl("stop", usb.USB_ATTACH_UNIT),
+            mocker.call.import_function(*import_args),
+            mocker.call.user_systemctl("start", usb.USB_ATTACH_UNIT),
+        ]
+
+
+@pytest.mark.parametrize(
+    ("installed", "target", "journalist", "admin"),
+    [
+        (manage.Product.JOURNALIST, [], True, False),
+        (manage.Product.ADMIN, [], False, True),
+        (manage.Product.ALL, ["--target", "journalist"], True, False),
+        (manage.Product.ALL, ["--target", "admin"], False, True),
+    ],
+)
+def test_import_keepassxc_only_imports_database(
+    mocker: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    installed: manage.Product,
+    target: list[str],
+    journalist: bool,
+    admin: bool,
+) -> None:
+    mocker.patch.object(manage.os, "geteuid", return_value=1000)
+    mocker.patch.object(manage, "get_installed_product", return_value=installed)
+    mocker.patch.object(manage, "move_legacy_config")
+    autoattach_paused = mocker.patch.object(manage, "usb_autoattach_paused")
+    monkeypatch.setattr("sys.argv", ["securedrop-manage", "import", "--from=keepassxc", *target])
+    validate_config = mocker.patch.object(manage, "validate_config")
+    import_config = mocker.patch.object(manage, "import_journalist_config")
+    import_admin = mocker.patch.object(manage, "import_admin_config")
+    import_keepassxc = mocker.patch.object(manage, "import_keepassxc")
+
+    manage.main()
+
+    expected = [manage.Product.JOURNALIST] * journalist + [manage.Product.ADMIN] * admin
+    assert import_keepassxc.call_args_list == [mocker.call(product) for product in expected]
+    autoattach_paused.assert_called_once_with(installed)
+    import_config.assert_not_called()
+    import_admin.assert_not_called()
+    validate_config.assert_not_called()
+
+
+def test_import_keepassxc_refuses_both_workstations(
+    mocker: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mocker.patch.object(manage.os, "geteuid", return_value=1000)
+    mocker.patch.object(manage, "get_installed_product", return_value=manage.Product.ALL)
+    mocker.patch.object(manage, "move_legacy_config")
+    mocker.patch.object(manage, "usb_autoattach_paused")
+    monkeypatch.setattr(
+        "sys.argv", ["securedrop-manage", "import", "--from=keepassxc", "--target", "all"]
+    )
+    prompt = mocker.patch("builtins.input")
+
+    with pytest.raises(ValueError, match="--target"):
+        manage.main()
+
+    prompt.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -1358,6 +1488,20 @@ def test_parse_args_import_from_tails(mocker: Any, argv: list[str]) -> None:
     args = manage.parse_args("securedrop-manage", argv)
     assert args.command is manage.Command.IMPORT
     assert args.source is manage.ImportSource.TAILS
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["import", "--from", "keepassxc"],
+        ["import", "--from=keepassxc"],
+    ],
+)
+def test_parse_args_import_from_keepassxc(mocker: Any, argv: list[str]) -> None:
+    mocker.patch.object(manage, "get_installed_product", return_value=manage.Product.JOURNALIST)
+    args = manage.parse_args("securedrop-manage", argv)
+    assert args.command is manage.Command.IMPORT
+    assert args.source is manage.ImportSource.KEEPASSXC
 
 
 @pytest.mark.parametrize(
