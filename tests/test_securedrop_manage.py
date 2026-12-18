@@ -565,7 +565,7 @@ class TestImportFromTailsAdmin:
         systemctl = mocker.patch.object(usb, "user_systemctl")
         systemctl.return_value.returncode = 0
 
-        with pytest.raises(SystemExit):
+        with pytest.raises(manage.ManageException, match="no USB"):
             manage.main()
         assert systemctl.call_args == mocker.call("start", usb.USB_ATTACH_UNIT)
 
@@ -575,12 +575,12 @@ class TestImportFromTailsAdmin:
         )
         import_admin_config = mocker.patch.object(manage, "import_admin_config")
 
-        with pytest.raises(SystemExit):
+        with pytest.raises(manage.ManageException):
             manage.main()
         import_admin_config.assert_not_called()
 
 
-class TestMainErrorHandling:
+class TestValidateCommand:
     @pytest.fixture(autouse=True)
     def _journalist_installed(self, mocker: Any, monkeypatch: pytest.MonkeyPatch) -> None:
         mocker.patch.object(manage.os, "geteuid", return_value=1000)
@@ -595,7 +595,7 @@ class TestMainErrorHandling:
 
         assert capsys.readouterr().out == "Validating...OK\n"
 
-    def test_manage_exception_prints_error_and_exits_1(
+    def test_invalid_config_prints_error_and_exits_1(
         self, mocker: Any, capsys: pytest.CaptureFixture[str]
     ) -> None:
         mocker.patch.object(
@@ -615,7 +615,6 @@ class TestMainErrorHandling:
         assert captured.err == (
             "Error: Configuration is invalid: Configured fingerprint does not match key!\n"
         )
-        assert "Traceback" not in captured.err
 
 
 class TestImportAdminConfig:
