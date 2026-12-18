@@ -625,7 +625,12 @@ def main() -> None:  # noqa: PLR0912
 
     if args.command is Command.VALIDATE:
         print("Validating...", end="")
-        validate_config(CONFIG_PATH, args.product)
+        try:
+            validate_config(CONFIG_PATH, args.product)
+        except ManageException as e:
+            print("FAILED")
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)
         print("OK")
     elif args.command is Command.APPLY:
         if args.product.contains_journalist:

@@ -30,8 +30,8 @@ def validate_config(path: Path, product: Product) -> None:
             JournalistConfigValidator(path)
         if product.contains_admin:
             AdminConfigValidator(path)
-    except ValidationError:
-        raise ManageException("Error while validating configuration")
+    except ValidationError as e:
+        raise ManageException(f"Configuration is invalid: {e}") from e
 
 
 class JournalistConfigValidator:
