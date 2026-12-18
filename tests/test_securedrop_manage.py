@@ -1164,19 +1164,41 @@ class TestImportJournalistKeePassXCDatabase:
         ],
         ids=["package", "git"],
     )
-    def test_skips_admin_workstation_usb(
+    def test_admin_workstation_usb_declined(
         self, fake_qubes: dict[str, Path], mocker: Any, site_specific: str
     ) -> None:
         site_specific_path = fake_qubes["usb"].parent / site_specific
         site_specific_path.parent.mkdir(parents=True, exist_ok=True)
         site_specific_path.write_text("app_hostname: app\n")
         (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("admin secrets\n")
-        prompt = mocker.patch("builtins.input")
+        prompt = mocker.patch("builtins.input", return_value="n")
 
         assert not tails_import.import_journalist_keepassxc_database()
 
-        prompt.assert_not_called()
+        prompt.assert_called_once()
+        assert "This is an" in prompt.call_args.args[0]
         assert not fake_qubes["journalist_kdbx"].exists()
+
+    @pytest.mark.parametrize(
+        "site_specific",
+        [
+            "securedrop-admin/site-specific",
+            "Persistent/securedrop/install_files/ansible-base/group_vars/all/site-specific",
+        ],
+        ids=["package", "git"],
+    )
+    def test_admin_workstation_usb_confirmed(
+        self, fake_qubes: dict[str, Path], mocker: Any, site_specific: str
+    ) -> None:
+        site_specific_path = fake_qubes["usb"].parent / site_specific
+        site_specific_path.parent.mkdir(parents=True, exist_ok=True)
+        site_specific_path.write_text("app_hostname: app\n")
+        (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("admin secrets\n")
+        mocker.patch("builtins.input", return_value="y")
+
+        assert tails_import.import_journalist_keepassxc_database()
+
+        assert fake_qubes["journalist_kdbx"].read_text() == "admin secrets\n"
 
     def test_survives_database_failure(
         self, fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
@@ -1342,18 +1364,19 @@ class TestImportKeePassXCOnly:
         )
 
 
-def test_import_journalist_keepassxc_refuses_admin_usb(
+def test_import_journalist_keepassxc_asks_about_admin_usb(
     fake_qubes: dict[str, Path], mocker: Any, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _start_vault_is_skipped(mocker)
     (fake_qubes["usb"] / "site-specific").write_text("app_hostname: app\n")
     (fake_qubes["usb_persistent"] / "Passwords.kdbx").write_text("secrets\n")
-    mocker.patch("builtins.input", return_value="y")
+    # ready to proceed, but not sure about the Admin Workstation USB
+    mocker.patch("builtins.input", side_effect=["y", "n"])
 
     tails_import.import_keepassxc(manage.Product.JOURNALIST)
 
     assert not fake_qubes["journalist_kdbx"].exists()
-    assert "so its KeePassXC database was not imported" in capsys.readouterr().out
+    assert "Not importing a KeePassXC database." in capsys.readouterr().out
 
 
 def test_import_keepassxc_needs_one_workstation() -> None:

@@ -582,7 +582,7 @@ def import_keepassxc_database(vault: KeePassXCVault) -> bool:
 def _is_admin_workstation_usb() -> bool:
     """
     Whether the Tails USB in vault is an Admin Workstation, whose KeePassXC database
-    holds server credentials that don't belong in sd-journalist-vault
+    holds server credentials that usually don't belong in sd-journalist-vault
     """
     site_specific = (TAILS_ADMIN_CONFIG_PATH / "site-specific", TAILS_GIT_SITE_SPECIFIC)
     return any(_check_in_qube("vault", f"test -e {quote(str(path))}") for path in site_specific)
@@ -595,11 +595,13 @@ def import_journalist_keepassxc_database() -> bool:
     """
     vault = JOURNALIST_KEEPASSXC_VAULT
     if _is_admin_workstation_usb():
-        print(
-            f"This is an {DEVICE_TAILS_ADMIN}, so its KeePassXC database was not imported\n"
-            f"into {vault.vm}. Attach a {DEVICE_TAILS_JOURN} to import its database."
+        response = input(
+            f"This is an {DEVICE_TAILS_ADMIN}, are you sure you want to import its KeePassXC\n"
+            f"database into {vault.vm} (y/N)? "
         )
-        return False
+        if response.lower() != "y":
+            print("Not importing a KeePassXC database.")
+            return False
     if not import_keepassxc_database(vault):
         return False
     print(f"KeePassXC database imported into {vault.vm} at {vault.path}.\n")
@@ -620,7 +622,7 @@ def import_keepassxc(product: Product) -> None:
     if not _vault_exists(vault) or not _prompt_attach_usb(vault.usb):
         return
     if product is Product.JOURNALIST:
-        # refuses an Admin Workstation USB, then reports the import
+        # confirms an Admin Workstation USB, then reports the import
         import_journalist_keepassxc_database()
     elif import_keepassxc_database(vault):
         print(f"KeePassXC database imported into {vault.vm} at {vault.path}.\n")
