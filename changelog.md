@@ -1,5 +1,14 @@
 # changelog
 
+## 2.0.0-rc3
+
+* Admin Workstation
+  * Standalone `import --from keepassxc` to import only a KeePassXC database (#2092)
+  * Set relative path for securedrop_app_gpg_public_key in site-specific (#2106)
+
+* Internal and development
+  * Explicitly set chmod on README + LICENSE in RPMs (#2088)
+
 ## 2.0.0-rc2
 
 * Admin Workstation
