@@ -192,7 +192,7 @@ def export_submission_pub_key_to_admin(args: argparse.Namespace) -> None:
     print(f"Updating site-specific settings in '{SD_ADMIN_SITE_SPECIFIC_PATH}'")
     site_specific_changes = {
         "securedrop_app_gpg_fingerprint": get_submission_key_fingerprint(DOM0_SEC_KEY_PATH),
-        "securedrop_app_gpg_public_key": SD_ADMIN_PUB_KEY_PATH,
+        "securedrop_app_gpg_public_key": SD_ADMIN_PUB_KEY_FILE_NAME,
     }
     try:
         for key, value in site_specific_changes.items():
