@@ -34,6 +34,7 @@ from securedrop_manage.products import Product, get_installed_product
 from securedrop_manage.tails_import import (
     import_admin_config,
     import_journalist_config,
+    import_keepassxc,
 )
 from securedrop_manage.usb import usb_autoattach_paused
 from securedrop_manage.validate import AdminConfigValidator, validate_config
@@ -65,6 +66,8 @@ class Command(Enum):
 
 class ImportSource(Enum):
     TAILS = "tails"
+    # Only the KeePassXC database from a Tails USB
+    KEEPASSXC = "keepassxc"
 
 
 def rewrite_legacy_args(argv: list[str]) -> list[str]:
@@ -609,6 +612,22 @@ def is_managed(qube: str | QubesVM) -> bool:
     return not getattr(qube, "is_preload", False)
 
 
+def run_import(source: ImportSource, product: Product) -> None:
+    if source is ImportSource.KEEPASSXC:
+        import_keepassxc(product)
+        return
+    if product.contains_journalist:
+        print(
+            "Preparing to import SecureDrop Workstation configuration...\n\n"
+            "Make sure you have the USB with the submission key and an\n"
+            "Admin Workstation or Journalist Workstation USB drive accessible.\n\n\n"
+        )
+        import_journalist_config()
+    if product.contains_admin:
+        validate_config(CONFIG_PATH, Product.ADMIN)
+        import_admin_config()
+
+
 def main() -> None:  # noqa: PLR0912
     if os.geteuid() == 0:
         print("Please do not run this script as root.")
@@ -671,18 +690,8 @@ def main() -> None:  # noqa: PLR0912
         refresh_salt()
         perform_uninstall(args.product)
     elif args.command is Command.IMPORT:
-        if args.product.contains_journalist:
-            print(
-                "Preparing to import SecureDrop Workstation configuration...\n\n"
-                "Make sure you have the USB with the submission key and an\n"
-                "Admin Workstation or Journalist Workstation USB drive accessible.\n\n\n"
-            )
-            import_journalist_config()
-        if args.product.contains_admin:
-            validate_config(CONFIG_PATH, Product.ADMIN)
-            # On a combined workstation, keep the Journalist Workstation from
-            # attaching the Admin Workstation USB to sd-devices
-            with usb_autoattach_paused(installed_product):
-                import_admin_config()
+        # We always attach to `vault` so disable USB autoattach
+        with usb_autoattach_paused(installed_product):
+            run_import(args.source, args.product)
     else:
         sys.exit(0)

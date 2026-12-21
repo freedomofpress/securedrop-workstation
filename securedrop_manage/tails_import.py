@@ -70,6 +70,10 @@ class KeePassXCVault:
     template: str
     # Which workstation the database belongs to (journalist or admin)
     workstation: str
+    # Either Admin or Journalist
+    product: Product
+    # The Tails USB its database is imported from
+    usb: str
 
 
 ADMIN_KEEPASSXC_VAULT = KeePassXCVault(
@@ -77,12 +81,16 @@ ADMIN_KEEPASSXC_VAULT = KeePassXCVault(
     path=f"{VAULT_PERSISTENT_PATH}/admin.kdbx",
     template="/usr/share/securedrop-admin/keepassxc/securedrop-keepassx.kdbx",
     workstation="Admin Workstation",
+    product=Product.ADMIN,
+    usb=DEVICE_TAILS_ADMIN,
 )
 JOURNALIST_KEEPASSXC_VAULT = KeePassXCVault(
     vm=SD_JOURNALIST_VAULT_VM,
     path=f"{VAULT_PERSISTENT_PATH}/journalist.kdbx",
     template="/usr/share/securedrop/templates/journalist.kdbx",
     workstation="Journalist Workstation",
+    product=Product.JOURNALIST,
+    usb=DEVICE_TAILS_JOURN,
 )
 
 
@@ -247,41 +255,32 @@ def import_journalist_interface_config() -> tuple[str, str]:
 def import_journalist_config() -> None:
     """
     Configures the Journalist Workstation from Tails USBs: imports the submission key and
-    Journalist Interface details unless a valid configuration already exists, then imports
-    the KeePassXC database into sd-journalist-vault.
+    Journalist Interface details unless a valid configuration already exists.
+
+    Unlike admin, this does not import KeePassXC because the sd-journalist-vault VM most
+    likely has not been created yet.
     """
-    vault = JOURNALIST_KEEPASSXC_VAULT
     try:
         validate_config(CONFIG_PATH, Product.JOURNALIST)
     except ManageException:
         if not _import_new_journalist_config():
             return
-        if _vault_exists(vault):
-            import_journalist_keepassxc_database()
     else:
         print("Valid configuration found, configuration complete")
-        if not _vault_exists(vault):
-            return
-        response = input(
-            f"Import a KeePassXC database from a {DEVICE_TAILS_JOURN} into {vault.vm} (y/N)? "
-        )
-        if response.lower() != "y" or not _prompt_attach_usb(DEVICE_TAILS_JOURN):
-            return
-        import_journalist_keepassxc_database()
     print("\n\n")
 
 
 def _vault_exists(vault: KeePassXCVault) -> bool:
     """
     Whether the vault qube to import a KeePassXC database into exists, telling the user how
-    to import the database later if it doesn't
+    to import the database later (with `import --from keepassxc`) if it doesn't
     """
     if vault.vm in Qubes().domains:
         return True
     print(
         f"{vault.vm} does not exist yet, so the KeePassXC database on the USB was not\n"
         f"imported. To import it, provision the {vault.workstation}, then run\n"
-        "securedrop-manage import --from tails again."
+        f"securedrop-manage import --from keepassxc --target {vault.product.value}"
     )
     return False
 
@@ -596,6 +595,29 @@ def import_journalist_keepassxc_database() -> bool:
         return False
     print(f"KeePassXC database imported into {vault.vm} at {vault.path}.\n")
     return True
+
+
+def import_keepassxc(product: Product) -> None:
+    """
+    Imports only the KeePassXC database from a Tails USB into the vault of the given
+    workstation (journalist or admin), leaving its configuration alone.
+    """
+    if product is Product.JOURNALIST:
+        vault = JOURNALIST_KEEPASSXC_VAULT
+    elif product is Product.ADMIN:
+        vault = ADMIN_KEEPASSXC_VAULT
+    else:
+        raise ValueError(
+            f"Can only import a KeePassXC database for one workstation: {product}; "
+            "please explicitly specify with '--target [journalist, admin]'"
+        )
+    if not _vault_exists(vault) or not _prompt_attach_usb(vault.usb):
+        return
+    if product is Product.JOURNALIST:
+        # refuses an Admin Workstation USB, then reports the import
+        import_journalist_keepassxc_database()
+    elif import_keepassxc_database(vault):
+        print(f"KeePassXC database imported into {vault.vm} at {vault.path}.\n")
 
 
 def import_admin_config() -> None:
