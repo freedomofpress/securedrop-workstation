@@ -66,6 +66,9 @@ Journalist and Admin Workstations.
 
 %build
 # Nothing to build; rpmbuild is invoked with --build-in-place
+#
+# set explicit perms on these (%%doc / %%license don't do it)
+chmod 0644 README.md LICENSE
 
 
 %install
