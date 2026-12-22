@@ -563,7 +563,7 @@ def revert_dom0_menu() -> None:
         del dom0.features["menu-initial-page"]
 
 
-def perform_uninstall(product: Product) -> None:
+def run_uninstall(product: Product) -> None:
     packages = []
     if product.contains_admin:
         print("Destroying all admin VMs")
@@ -688,7 +688,7 @@ def main() -> None:  # noqa: PLR0912
                 print("Exiting.")
                 sys.exit(0)
         refresh_salt()
-        perform_uninstall(args.product)
+        run_uninstall(args.product)
     elif args.command is Command.IMPORT:
         # We always attach to `vault` so disable USB autoattach
         with usb_autoattach_paused(installed_product):
