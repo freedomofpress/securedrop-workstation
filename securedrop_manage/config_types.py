@@ -8,8 +8,8 @@ it is — the parser is the validator.
 """
 
 import re
-from dataclasses import dataclass
-from typing import Any, Literal, cast
+from dataclasses import MISSING, asdict, dataclass, field, fields
+from typing import Any, Literal, Self, cast
 
 TOR_V3_HOSTNAME_REGEX = r"^[a-z2-7]{56}\.onion$"
 TOR_V3_AUTH_REGEX = r"^[A-Z2-7]{52}$"
@@ -56,29 +56,47 @@ class HidservConfig:
         return cls(hostname=hostname, key=key)
 
 
+DEFAULT_SD_ADMIN_GB = 10
+
+
 @dataclass(frozen=True)
 class VmSizes:
-    """Per-VM config for customizing private storage volumes"""
+    """
+    Base class for per-VM config for customizing private storage volumes (in GiB).
+
+    Each field is named after a VM (with `_` in place of `-`). Fields without a
+    default are required; fields with one are optional and fall back to it.
+    """
+
+    @classmethod
+    def parse(cls, raw: Any) -> Self:
+        if not isinstance(raw, dict):
+            raise ValidationError("'vmsizes' must be a JSON object")
+        sizes: dict[str, int] = {}
+        for f in fields(cls):
+            vm_name = f.name.replace("_", "-")
+            size = raw.get(f.name, f.default)
+            if size is MISSING:
+                raise ValidationError(
+                    f"Private volume size of {vm_name} must be defined in config.json"
+                )
+            # `bool` is a subclass of `int`; reject it explicitly so True/False can't pose as 1/0.
+            if isinstance(size, bool) or not isinstance(size, int):
+                raise ValidationError(f"Private volume size of {vm_name} must be an integer value.")
+            sizes[f.name] = size
+        return cls(**sizes)
+
+    def by_vm_name(self) -> dict[str, int]:
+        """Map each VM name (e.g. "sd-app") to its configured size in GiB."""
+        return {key.replace("_", "-"): size for key, size in asdict(self).items()}
+
+
+@dataclass(frozen=True)
+class JournalistVmSizes(VmSizes):
+    """Per-VM config for customizing journalist private storage volumes; all required"""
 
     sd_app: int
     sd_log: int
-
-    @classmethod
-    def parse(cls, raw: Any) -> "VmSizes":
-        if not isinstance(raw, dict):
-            raise ValidationError("'vmsizes' must be a JSON object")
-        if "sd_app" not in raw:
-            raise ValidationError("Private volume size of sd-app must be defined in config.json")
-        if "sd_log" not in raw:
-            raise ValidationError("Private volume size of sd-log must be defined in config.json")
-        sd_app = raw["sd_app"]
-        sd_log = raw["sd_log"]
-        # `bool` is a subclass of `int`; reject it explicitly so True/False can't pose as 1/0.
-        if isinstance(sd_app, bool) or not isinstance(sd_app, int):
-            raise ValidationError("Private volume size of sd-app must be an integer value.")
-        if isinstance(sd_log, bool) or not isinstance(sd_log, int):
-            raise ValidationError("Private volume size of sd-log must be an integer value.")
-        return cls(sd_app=sd_app, sd_log=sd_log)
 
 
 @dataclass(frozen=True)
@@ -88,7 +106,7 @@ class JournalistConfig:
     submission_key_fpr: str
     hidserv: HidservConfig
     environment: Environment
-    vmsizes: VmSizes
+    vmsizes: JournalistVmSizes
 
     @classmethod
     def parse(cls, raw: Any) -> "JournalistConfig":
@@ -105,7 +123,7 @@ class JournalistConfig:
         environment = _parse_environment(raw)
         if "vmsizes" not in raw:
             raise ValidationError("Private volume sizes ('vmsizes') are not defined in config.json")
-        vmsizes = VmSizes.parse(raw["vmsizes"])
+        vmsizes = JournalistVmSizes.parse(raw["vmsizes"])
         return cls(
             submission_key_fpr=fpr,
             hidserv=hidserv,
@@ -115,13 +133,22 @@ class JournalistConfig:
 
 
 @dataclass(frozen=True)
+class AdminVmSizes(VmSizes):
+    """Per-VM config for customizing admin private storage volumes; all optional"""
+
+    sd_admin: int = DEFAULT_SD_ADMIN_GB
+
+
+@dataclass(frozen=True)
 class AdminConfig:
     """The subset of config.json used by the admin workstation"""
 
     environment: Environment
+    vmsizes: AdminVmSizes = field(default_factory=AdminVmSizes)
 
     @classmethod
     def parse(cls, raw: Any) -> "AdminConfig":
         if not isinstance(raw, dict):
             raise ValidationError("config.json must contain a JSON object at the top level")
-        return cls(environment=_parse_environment(raw))
+        vmsizes = AdminVmSizes.parse(raw["vmsizes"]) if "vmsizes" in raw else AdminVmSizes()
+        return cls(environment=_parse_environment(raw), vmsizes=vmsizes)

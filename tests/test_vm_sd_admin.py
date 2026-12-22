@@ -2,6 +2,8 @@
 Integration tests for the "sd-admin" VM.
 """
 
+import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -40,6 +42,11 @@ def test_sd_admin_config(all_vms: VMCollection) -> None:
     assert SD_TAG in vm.tags
     assert ADMIN_TAG in vm.tags
     assert "sd-admin" in vm.tags
+    # Private volume is sized per the (optional) vmsizes.sd_admin, default 10GiB
+    # The Salt copy of config.json is root-owned; read it as root
+    salt_config = subprocess.check_output(["sudo", "cat", "/srv/salt/admin_salt/config.json"])
+    size = json.loads(salt_config)["vmsizes"]["sd_admin"]
+    assert vm.volumes["private"].size == size * 1024 * 1024 * 1024
 
 
 @pytest.mark.configuration
