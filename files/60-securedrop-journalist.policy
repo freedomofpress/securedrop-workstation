@@ -1,0 +1,8 @@
+# Rules after the runtime allow rules that qubes-app-linux-usb-proxy writes to
+# /run/qubes/policy.d/50-usb-proxy-*.policy for each attachment
+# (QubesOS/qubes-app-linux-usb-proxy#63). qrexec merges /run/qubes/policy.d
+# with /etc/qubes/policy.d and sorts by file name, so a deny here must sort
+# after 50- or auto-attached devices are denied. This also stays after
+# 35-compat.policy, which loads the legacy rules older usb-proxy versions
+# write; see https://github.com/QubesOS/qubes-issues/issues/11282
+qubes.USB               *           @tag:sd-journalist @anyvm deny

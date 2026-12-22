@@ -55,10 +55,10 @@ def test_policy_files_exist() -> None:
     """verify the policies are installed"""
     assert os.path.exists("/etc/qubes/policy.d/31-securedrop-journalist.policy")
     assert os.path.exists("/etc/qubes/policy.d/32-securedrop-journalist.policy")
-    assert os.path.exists("/etc/qubes/policy.d/36-securedrop-journalist.policy")
+    assert os.path.exists("/etc/qubes/policy.d/60-securedrop-journalist.policy")
     # Transitional denies for VMs not yet retagged with sd-journalist
     assert os.path.exists("/etc/qubes/policy.d/32-securedrop-workstation.policy")
-    assert os.path.exists("/etc/qubes/policy.d/36-securedrop-workstation.policy")
+    assert os.path.exists("/etc/qubes/policy.d/60-securedrop-workstation.policy")
 
 
 @pytest.mark.provisioning
@@ -67,7 +67,7 @@ def test_admin_policy_files_exist() -> None:
     """verify the admin policies are installed"""
     assert os.path.exists("/etc/qubes/policy.d/31-securedrop-admin.policy")
     assert os.path.exists("/etc/qubes/policy.d/32-securedrop-admin.policy")
-    assert os.path.exists("/etc/qubes/policy.d/36-securedrop-admin.policy")
+    assert os.path.exists("/etc/qubes/policy.d/60-securedrop-admin.policy")
 
 
 @pytest.mark.provisioning

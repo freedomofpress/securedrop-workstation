@@ -121,11 +121,11 @@ install -m 644 files/95-securedrop-systemd-user.preset %{buildroot}%{_userpreset
 install -m 755 -d %{buildroot}/etc/qubes/policy.d/
 install -m 644 files/31-securedrop-journalist.policy %{buildroot}/etc/qubes/policy.d/
 install -m 644 files/32-securedrop-journalist.policy %{buildroot}/etc/qubes/policy.d/
-install -m 644 files/36-securedrop-journalist.policy %{buildroot}/etc/qubes/policy.d/
-# Transitional denies keyed on sd-workstation, kept at their 1.9.x paths so the
-# upgrade replaces them in place; see files/32-securedrop-workstation.policy
+install -m 644 files/60-securedrop-journalist.policy %{buildroot}/etc/qubes/policy.d/
+# Transitional denies keyed on sd-workstation; 32- is kept at its 1.9.x path so
+# the upgrade replaces it in place, see files/32-securedrop-workstation.policy
 install -m 644 files/32-securedrop-workstation.policy %{buildroot}/etc/qubes/policy.d/
-install -m 644 files/36-securedrop-workstation.policy %{buildroot}/etc/qubes/policy.d/
+install -m 644 files/60-securedrop-workstation.policy %{buildroot}/etc/qubes/policy.d/
 
 # USB attachment handling
 install -m 755 files/securedrop-usb-attach.py %{buildroot}/usr/bin/securedrop-usb-attach
@@ -163,7 +163,7 @@ install -m 644 securedrop_salt/apt-test_freedom_press.sources.j2 %{buildroot}/sr
 install -m 755 -d %{buildroot}/etc/qubes/policy.d/
 install -m 644 files/31-securedrop-admin.policy %{buildroot}/etc/qubes/policy.d/
 install -m 644 files/32-securedrop-admin.policy %{buildroot}/etc/qubes/policy.d/
-install -m 644 files/36-securedrop-admin.policy %{buildroot}/etc/qubes/policy.d/
+install -m 644 files/60-securedrop-admin.policy %{buildroot}/etc/qubes/policy.d/
 
 # Admin application launchers, shown in the dom0 application menu
 install -m 644 files/admin-applications/*.desktop %{buildroot}%{_datadir}/applications/
@@ -190,9 +190,9 @@ install -m 644 files/admin-applications/torbrowser.png %{buildroot}%{_datadir}/i
 
 %attr(664, root, root) /etc/qubes/policy.d/31-securedrop-journalist.policy
 %attr(664, root, root) /etc/qubes/policy.d/32-securedrop-journalist.policy
-%attr(664, root, root) /etc/qubes/policy.d/36-securedrop-journalist.policy
+%attr(664, root, root) /etc/qubes/policy.d/60-securedrop-journalist.policy
 %attr(664, root, root) /etc/qubes/policy.d/32-securedrop-workstation.policy
-%attr(664, root, root) /etc/qubes/policy.d/36-securedrop-workstation.policy
+%attr(664, root, root) /etc/qubes/policy.d/60-securedrop-workstation.policy
 
 # qrexec service for journalist secret keys
 %attr(755, root, root) /etc/qubes-rpc/securedrop.GetSecretKeys
@@ -217,7 +217,7 @@ install -m 644 files/admin-applications/torbrowser.png %{buildroot}%{_datadir}/i
 %ghost %attr(0644, root, root) /srv/salt/admin_salt/config.json
 %attr(664, root, root) /etc/qubes/policy.d/31-securedrop-admin.policy
 %attr(664, root, root) /etc/qubes/policy.d/32-securedrop-admin.policy
-%attr(664, root, root) /etc/qubes/policy.d/36-securedrop-admin.policy
+%attr(664, root, root) /etc/qubes/policy.d/60-securedrop-admin.policy
 %dir /usr/share/securedrop/products
 /usr/share/securedrop/products/admin-workstation.json
 %attr(644, root, root) %{_datadir}/applications/press.freedom.SecureDropAdminKeePassXC.desktop
