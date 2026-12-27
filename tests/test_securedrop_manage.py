@@ -616,6 +616,35 @@ class TestImportAdminConfig:
 
         assert tails_import.copy_admin_config() == ["site-specific"]
 
+    def test_copies_unusual_filenames(self, fake_qubes: dict[str, Path]) -> None:
+        names = ["..hidden", ".hidden", "a..b", "s\u00efte-specific", "site-specific"]
+        for name in names:
+            (fake_qubes["usb"] / name).write_text("content\n")
+
+        tails_import.copy_admin_config()
+
+        assert sorted(p.name for p in fake_qubes["sd_admin"].iterdir()) == sorted(names)
+
+    @pytest.mark.parametrize(
+        "name", ["../../.bashrc", "/home/user/.bashrc", "a/b", "..", ".", "", "a\tb", "a\x1b[2Jb"]
+    )
+    def test_rejects_unsafe_filename_from_vault(self, mocker: Any, name: str) -> None:
+        # A real filename can't contain a slash, but a compromised vault can report anything
+        mocker.patch.object(
+            tails_import.subprocess,
+            "check_output",
+            return_value=f"site-specific\n{name}\napp-journalist.auth_private\n",
+        )
+        check_in_qube = mocker.patch.object(tails_import, "_check_in_qube")
+        pipe_vault_file = mocker.patch.object(tails_import, "_pipe_vault_file")
+
+        with pytest.raises(manage.ManageException, match=r"^(Invalid f|F)ilename"):
+            tails_import.copy_admin_config()
+
+        # not even the valid names were copied
+        check_in_qube.assert_not_called()
+        pipe_vault_file.assert_not_called()
+
     def test_replaces_leftover_staging(self, fake_qubes: dict[str, Path]) -> None:
         (fake_qubes["usb"] / "site-specific").write_text("app_hostname: app\n")
         leftover = fake_qubes["staging"] / "config"

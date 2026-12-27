@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from shlex import quote
@@ -398,6 +399,18 @@ def _pipe_vault_file(source: str, destination: str, vm: str = SD_ADMIN_VM) -> No
         raise ManageException(f"Error copying {source} from vault to {vm}")
 
 
+def _checked_filename(untrusted_name: str) -> str:
+    """
+    Returns a filename reported by another qube, after making sure that it's a single path
+    component and can't point outside of the directory it's copied into
+    """
+    if "/" in untrusted_name or untrusted_name in ("", ".", ".."):
+        raise ManageException(f"Invalid filename: {untrusted_name!r}")
+    if any(unicodedata.category(char) == "Cc" for char in untrusted_name):
+        raise ManageException(f"Filename contains control characters: {untrusted_name!r}")
+    return untrusted_name
+
+
 def copy_admin_config() -> list[str]:
     """
     Copies the securedrop-admin configuration and SSH keys from the Tails USB in vault to
@@ -411,7 +424,7 @@ def copy_admin_config() -> list[str]:
     cleanup = f"rm -rf {staging}"
 
     try:
-        names = subprocess.check_output(
+        untrusted_names = subprocess.check_output(
             [
                 "qvm-run",
                 "--pass-io",
@@ -422,6 +435,8 @@ def copy_admin_config() -> list[str]:
         ).splitlines()
     except subprocess.CalledProcessError:
         raise ManageException("Error listing securedrop-admin configuration in vault")
+    # Check every name before anything is copied
+    names = [_checked_filename(untrusted_name) for untrusted_name in untrusted_names]
 
     try:
         if not _check_in_qube(
