@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from shlex import quote
@@ -466,6 +467,19 @@ def copy_admin_config() -> list[str]:
     return files.split()
 
 
+def _checked_database_path(untrusted_path: str) -> Path:
+    """
+    Returns the path of a KeePassXC database reported by vault, after making sure that it's
+    on the USB and that the admin sees it as it is when choosing a database
+    """
+    path = Path(untrusted_path)
+    if not path.is_relative_to(TAILS_PERSISTENT_PATH) or ".." in path.parts:
+        raise ManageException(f"Path is not in {TAILS_PERSISTENT_PATH}: {untrusted_path!r}")
+    if any(unicodedata.category(char) == "Cc" for char in untrusted_path):
+        raise ManageException(f"Path contains control characters: {untrusted_path!r}")
+    return path
+
+
 def find_keepassxc_databases() -> list[Path]:
     try:
         output = subprocess.check_output(
@@ -475,13 +489,14 @@ def find_keepassxc_databases() -> list[Path]:
                 "vault",
                 f"find {quote(str(TAILS_PERSISTENT_PATH))}"
                 f" -path {quote(str(TAILS_GIT_CHECKOUT_PATH))} -prune"
-                " -o -type f -iname '*.kdbx' -print",
+                " -o -type f -iname '*.kdbx' -print0",
             ],
             text=True,
         )
     except subprocess.CalledProcessError:
         raise ManageException(f"Error searching for KeePassXC databases in {TAILS_PERSISTENT_PATH}")
-    found = sorted(Path(line) for line in output.splitlines() if line)
+    # Directory names on the USB can contain newlines, but not NUL
+    found = sorted(_checked_database_path(path) for path in output.split("\0") if path)
     return sorted(found, key=lambda path: path != TAILS_KEEPASSXC_PATH)
 
 
