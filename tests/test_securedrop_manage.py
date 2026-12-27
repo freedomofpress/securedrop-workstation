@@ -906,6 +906,35 @@ class TestImportKeePassXCDatabase:
 
         assert tails_import.find_keepassxc_databases() == []
 
+    def test_rejects_path_injected_by_directory_name(self, fake_qubes: dict[str, Path]) -> None:
+        # would be read as two paths if they were separated by newlines
+        injected = fake_qubes["usb_persistent"] / "a\n/home/user"
+        injected.mkdir(parents=True)
+        (injected / "Passwords.kdbx").write_text("secrets\n")
+
+        with pytest.raises(manage.ManageException, match="control characters"):
+            tails_import.find_keepassxc_databases()
+
+    @pytest.mark.parametrize(
+        ("path", "error"),
+        [
+            ("/home/user/Passwords.kdbx", "is not in"),
+            ("Passwords.kdbx", "is not in"),
+            ("{persistent}-other/Passwords.kdbx", "is not in"),
+            ("{persistent}/../../Passwords.kdbx", "is not in"),
+            ("{persistent}/a\x1b[2Jb.kdbx", "control characters"),
+        ],
+    )
+    def test_rejects_unsafe_path_from_vault(
+        self, fake_qubes: dict[str, Path], mocker: Any, path: str, error: str
+    ) -> None:
+        persistent = fake_qubes["usb_persistent"]
+        output = f"{persistent}/Passwords.kdbx\0{path.format(persistent=persistent)}\0"
+        mocker.patch.object(tails_import.subprocess, "check_output", return_value=output)
+
+        with pytest.raises(manage.ManageException, match=error):
+            tails_import.find_keepassxc_databases()
+
     def test_find_fails_without_persistent_storage(self, fake_qubes: dict[str, Path]) -> None:
         fake_qubes["usb_persistent"].rmdir()
 
