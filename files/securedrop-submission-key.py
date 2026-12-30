@@ -4,7 +4,9 @@ Generate a new Submission Key in dom0 and export the fingerprint, secret and pub
 """
 
 import argparse
+import contextlib
 import json
+import secrets
 import shlex
 import subprocess
 import sys
@@ -31,6 +33,9 @@ SD_ADMIN_CONFIG_PATH = "~/.config/securedrop-admin"
 SD_ADMIN_PUB_KEY_FILE_NAME = "SecureDrop.asc"
 SD_ADMIN_PUB_KEY_PATH = f"{SD_ADMIN_CONFIG_PATH}/{SD_ADMIN_PUB_KEY_FILE_NAME}"
 SD_ADMIN_SITE_SPECIFIC_PATH = f"{SD_ADMIN_CONFIG_PATH}/site-specific"
+
+# Where USB drives are mounted in 'vault'
+USB_MOUNT_DIRS = ("/media/", "/run/media/")
 
 # ANSI color codes
 BOLD = "\033[1m"
@@ -150,23 +155,29 @@ def copy_file_to_qube(
     # Check if file overriding allowed
     if not overwrite:
         try:
-            target_qube.run(f"test ! -e {target_path}")
+            # "-e" follows symlinks, so it doesn't see a dangling one
+            target_qube.run(f"test ! -e {target_path} && test ! -L {target_path}")
         except subprocess.CalledProcessError as e:
             raise SubmissionKeyException(
                 f"a submission key already exists in '{target_qube.name}' at "
                 f"{target_path}. Use --overwrite to overwrite it.",
             ) from e
 
+    kwargs = {"user": "root"} if sudo else {}
+    # The file gets an unpredictable name first and is then moved into place, which replaces
+    # a symlink at the target path instead of following it
+    temp_path = f"{target_path}.{secrets.token_hex(8)}"
     try:
-        kwargs = {"user": "root"} if sudo else {}
-
         # Create path if it doesn't already exist
         target_qube.run(f"mkdir -p {Path(target_path).parent}", **kwargs)
 
         # Write file with default permissions
         with open(local_path, "rb") as pub_key_f:
-            target_qube.run(f"tee {target_path}", input=pub_key_f.read(), **kwargs)
+            target_qube.run(f"tee {temp_path}", input=pub_key_f.read(), **kwargs)
+        target_qube.run(f"mv -fT {temp_path} {target_path}", **kwargs)
     except subprocess.CalledProcessError:
+        with contextlib.suppress(subprocess.CalledProcessError):
+            target_qube.run(f"rm -f {temp_path}", **kwargs)
         raise SubmissionKeyException(f"Failed to save '{local_path}' in qube '{target_qube.name}'")
 
 
@@ -204,6 +215,22 @@ def export_submission_pub_key_to_admin(args: argparse.Namespace) -> None:
         raise SubmissionKeyException("Failed to update site-specific configurations") from e
 
 
+def validate_folder_path(untrusted_output: bytes) -> str:
+    """
+    Check the path that a command in a qube has printed. It can still be anywhere,
+    and it isn't quoted.
+    """
+    try:
+        untrusted_path = untrusted_output.decode("ascii").removesuffix("\n")
+    except UnicodeDecodeError:
+        raise SubmissionKeyException("selected folder path is not ASCII")
+
+    # Only printable ASCII, so it is safe to print
+    if any(not 0x20 <= ord(c) <= 0x7E for c in untrusted_path):
+        raise SubmissionKeyException("selected folder path has control characters")
+    return untrusted_path
+
+
 def copy_pub_key_to_usb(vm: qubesadmin.vm.QubesVM, overwrite: bool) -> None:
     """
     Ask the user for a folder on the USB drive attached to 'vm', copy the
@@ -218,22 +245,29 @@ def copy_pub_key_to_usb(vm: qubesadmin.vm.QubesVM, overwrite: bool) -> None:
             stdout, _ = vm.run_service_for_stdio("qubes.SelectDirectory")
         except subprocess.CalledProcessError:
             raise SubmissionKeyException("no folder selected")
-        try:
-            untrusted_directory = stdout.decode("ascii").removesuffix("\n")
-        except UnicodeDecodeError:
-            raise SubmissionKeyException("selected folder path is not ASCII")
+        selected_directory = shlex.quote(validate_folder_path(stdout))
 
-        # Only printable ASCII, so it is safe to print
-        if any(not 0x20 <= ord(c) <= 0x7E for c in untrusted_directory):
-            raise SubmissionKeyException("selected folder path has control characters")
+        # The folder can be a symlink on the drive that leads somewhere else in the qube
+        try:
+            stdout, _ = vm.run(f"realpath -e -- {selected_directory}")
+        except subprocess.CalledProcessError:
+            raise SubmissionKeyException(f"selected folder doesn't exist: {selected_directory}")
+        real_directory = validate_folder_path(stdout)
 
         # Quoting a path with spaces hides its /media/ or /run/media/ prefix
-        directory = shlex.quote(untrusted_directory)
-        if untrusted_directory.startswith(("/media/", "/run/media/")):
+        directory = shlex.quote(real_directory)
+        if real_directory.startswith(USB_MOUNT_DIRS):
             break
         print(f"Selected folder is not on a USB drive: {directory}")
         if input("Pick another folder? [Y/n] ").lower() == "n":
             raise SubmissionKeyException("export cancelled")
+
+    # Only write as root if the drive's filesystem doesn't let the user do it
+    try:
+        vm.run(f"test -w {directory}")
+        sudo = False
+    except subprocess.CalledProcessError:
+        sudo = True
 
     target_path = f"{directory}/{Path(SD_ADMIN_PUB_KEY_FILE_NAME).name}"
     copy_file_to_qube(
@@ -241,7 +275,7 @@ def copy_pub_key_to_usb(vm: qubesadmin.vm.QubesVM, overwrite: bool) -> None:
         target_qube=vm,
         target_path=target_path,
         overwrite=overwrite,
-        sudo=True,
+        sudo=sudo,
     )
 
     print("Public key successfully exported to USB device")
